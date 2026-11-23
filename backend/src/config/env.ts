@@ -23,6 +23,7 @@ export const env = {
     .split(',')
     .map((url) => url.trim())
     .filter(Boolean),
+  trustProxy: toNumber(process.env.TRUST_PROXY, 1),
   mongoUri: required('MONGO_URI'),
   mongoDbName: process.env.MONGO_DB_NAME ?? 'invoices',
   jwtSecret: required('JWT_SECRET'),

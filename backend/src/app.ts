@@ -9,7 +9,9 @@ import apiRoutes from './routes/index.js';
 
 const app = express();
 
-app.set('trust proxy', 1); // Heroku / Vercel sit behind a proxy (needed for rate limiting and secure cookies)
+// Number of proxies in front of the app: 1 = Heroku router, 2 = Vercel rewrite + Heroku router.
+// Needed so rate limiting sees the real client IP.
+app.set('trust proxy', env.trustProxy);
 app.disable('x-powered-by');
 
 app.use(helmet());
