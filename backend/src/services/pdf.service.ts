@@ -5,6 +5,7 @@ import { isR2Configured } from '../config/env.js';
 import type { CompanyDocument } from '../models/Company.js';
 import type { InvoiceDocument } from '../models/Invoice.js';
 import { vatBreakdown } from './invoice.service.js';
+import { PDF_LABELS, translateUnit, type InvoiceLanguage, type PdfLabels } from './pdf.i18n.js';
 import { getFileBuffer } from './storage.service.js';
 
 // DejaVu covers č, ć, đ, š, ž and Cyrillic – the built-in PDF fonts don't.
@@ -22,43 +23,46 @@ const moneyFormat = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, m
 const qtyFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
 
 const money = (value: number) => moneyFormat.format(value);
-const formatDate = (value: Date | null | undefined) => {
+/** "04.12.2026." in sr/sl, "04.12.2026" in German (no trailing dot). */
+const formatDate = (value: Date | null | undefined, language: InvoiceLanguage) => {
   if (!value) return '—';
   const d = new Date(value);
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}.`;
+  const date = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  return language === 'de' ? date : `${date}.`;
 };
 
+type ColumnKey = keyof PdfLabels['columns'];
+
 interface Column {
-  key: string;
-  label: string;
+  key: ColumnKey;
   width: number;
   align: 'left' | 'right' | 'center';
 }
 
 const COLUMNS: Column[] = [
-  { key: 'index', label: 'R.br.', width: 28, align: 'center' },
-  { key: 'name', label: 'Naziv', width: 137, align: 'left' },
-  { key: 'unit', label: 'Jed.', width: 30, align: 'center' },
-  { key: 'quantity', label: 'Kol.', width: 38, align: 'right' },
-  { key: 'unitPrice', label: 'Cijena po jed.', width: 60, align: 'right' },
-  { key: 'netAmount', label: 'Iznos bez PDV', width: 62, align: 'right' },
-  { key: 'vatRate', label: 'PDV %', width: 34, align: 'right' },
-  { key: 'vatAmount', label: 'Iznos PDV', width: 56, align: 'right' },
-  { key: 'totalAmount', label: 'Ukupno', width: 70, align: 'right' },
+  { key: 'index', width: 28, align: 'center' },
+  { key: 'name', width: 137, align: 'left' },
+  { key: 'unit', width: 30, align: 'center' },
+  { key: 'quantity', width: 38, align: 'right' },
+  { key: 'unitPrice', width: 60, align: 'right' },
+  { key: 'netAmount', width: 62, align: 'right' },
+  { key: 'vatRate', width: 34, align: 'right' },
+  { key: 'vatAmount', width: 56, align: 'right' },
+  { key: 'totalAmount', width: 70, align: 'right' },
 ];
 
 type Party = InvoiceDocument['seller'];
 
-const partyLines = (party: Party): string[] =>
+const partyLines = (party: Party, t: PdfLabels): string[] =>
   [
     party.address,
     [party.postalCode, party.city].filter(Boolean).join(' '),
     party.country,
-    party.taxId && `PIB: ${party.taxId}`,
-    party.registrationNumber && `Matični broj: ${party.registrationNumber}`,
-    party.vatNumber && `PDV broj: ${party.vatNumber}`,
-    party.phone && `Tel: ${party.phone}`,
-    party.email && `Email: ${party.email}`,
+    party.taxId && `${t.taxId}: ${party.taxId}`,
+    party.registrationNumber && `${t.registrationNumber}: ${party.registrationNumber}`,
+    party.vatNumber && `${t.vatNumber}: ${party.vatNumber}`,
+    party.phone && `${t.phone}: ${party.phone}`,
+    party.email && `${t.email}: ${party.email}`,
   ].filter((line): line is string => Boolean(line));
 
 const loadImages = async (company: CompanyDocument, invoice: InvoiceDocument) => {
@@ -75,14 +79,20 @@ const loadImages = async (company: CompanyDocument, invoice: InvoiceDocument) =>
   return { logo, stamps: stampBuffers.filter((buffer): buffer is Buffer => buffer !== null) };
 };
 
-export const generateInvoicePdf = async (invoice: InvoiceDocument, company: CompanyDocument): Promise<Buffer> => {
+export const generateInvoicePdf = async (
+  invoice: InvoiceDocument,
+  company: CompanyDocument,
+  language: InvoiceLanguage = 'sr',
+): Promise<Buffer> => {
+  const t = PDF_LABELS[language];
   const { logo, stamps } = await loadImages(company, invoice);
 
   const doc = new PDFDocument({
     size: 'A4',
     margin: MARGIN,
     bufferPages: true,
-    info: { Title: `Faktura ${invoice.number}`, Author: invoice.seller.name, Creator: 'Invoices' },
+    lang: language,
+    info: { Title: `${t.documentName} ${invoice.number}`, Author: invoice.seller.name, Creator: 'Invoices' },
   });
   doc.registerFont('Regular', FONT_REGULAR);
   doc.registerFont('Bold', FONT_BOLD);
@@ -110,10 +120,10 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     }
   }
 
-  doc.font('Bold').fontSize(22).fillColor(COLOR_TEXT).text('FAKTURA', MARGIN, MARGIN, { width: contentWidth, align: 'right' });
-  // "Broj: F-1/2026", right-aligned, with label and value in different weights.
+  doc.font('Bold').fontSize(22).fillColor(COLOR_TEXT).text(t.title, MARGIN, MARGIN, { width: contentWidth, align: 'right' });
+  // "<Number>: F-1/2026", right-aligned, with label and value in different weights.
   const numberY = doc.y + 2;
-  const label = 'Broj: ';
+  const label = `${t.number}: `;
   doc.font('Bold').fontSize(11);
   const numberWidth = doc.widthOfString(invoice.number);
   doc.font('Regular');
@@ -132,44 +142,49 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     doc.moveDown(0.3);
     doc.font('Bold').fontSize(11).fillColor(COLOR_TEXT).text(party.name, { width: boxWidth });
     doc.font('Regular').fontSize(9).fillColor(COLOR_TEXT);
-    for (const line of partyLines(party)) {
+    for (const line of partyLines(party, t)) {
       doc.text(line, { width: boxWidth });
     }
     return doc.y;
   };
 
-  const sellerBottom = drawParty('Izdavalac', invoice.seller, MARGIN);
-  const buyerBottom = drawParty('Kupac', invoice.buyer, MARGIN + boxWidth + 20);
+  const sellerBottom = drawParty(t.seller, invoice.seller, MARGIN);
+  const buyerBottom = drawParty(t.buyer, invoice.buyer, MARGIN + boxWidth + 20);
 
   // ── Dates ───────────────────────────────────────────────────────────────
   const detailsTop = Math.max(sellerBottom, buyerBottom) + 18;
   const details: [string, string][] = [
-    ['Datum izdavanja', formatDate(invoice.issueDate)],
-    ['Datum prometa', formatDate(invoice.serviceDate ?? invoice.issueDate)],
-    ['Rok plaćanja', formatDate(invoice.dueDate)],
-    ['Mjesto izdavanja', invoice.placeOfIssue || '—'],
-    ['Valuta', currency],
+    [t.issueDate, formatDate(invoice.issueDate, language)],
+    [t.serviceDate, formatDate(invoice.serviceDate ?? invoice.issueDate, language)],
+    [t.dueDate, formatDate(invoice.dueDate, language)],
+    [t.placeOfIssue, invoice.placeOfIssue || '—'],
+    [t.currency, currency],
   ];
   const detailWidth = contentWidth / details.length;
-  doc.rect(MARGIN, detailsTop, contentWidth, 34).fillAndStroke(COLOR_HEADER_BG, COLOR_BORDER);
+  const detailTextWidth = detailWidth - 16;
+  // Some translations wrap to two lines, so size the bar to the tallest label.
+  doc.font('Regular').fontSize(7.5);
+  const detailLabelHeight = Math.max(...details.map(([label]) => doc.heightOfString(label, { width: detailTextWidth })));
+  const detailsHeight = detailLabelHeight + 26;
+  doc.rect(MARGIN, detailsTop, contentWidth, detailsHeight).fillAndStroke(COLOR_HEADER_BG, COLOR_BORDER);
   details.forEach(([label, value], i) => {
     const x = MARGIN + i * detailWidth + 8;
-    doc.font('Regular').fontSize(7.5).fillColor(COLOR_MUTED).text(label, x, detailsTop + 6, { width: detailWidth - 16 });
-    doc.font('Bold').fontSize(9).fillColor(COLOR_TEXT).text(value, x, detailsTop + 18, { width: detailWidth - 16 });
+    doc.font('Regular').fontSize(7.5).fillColor(COLOR_MUTED).text(label, x, detailsTop + 6, { width: detailTextWidth });
+    doc.font('Bold').fontSize(9).fillColor(COLOR_TEXT).text(value, x, detailsTop + 9 + detailLabelHeight, { width: detailTextWidth });
   });
 
   // ── Items table ─────────────────────────────────────────────────────────
   const cellPadding = 4;
-  let y = detailsTop + 34 + 18;
+  let y = detailsTop + detailsHeight + 18;
 
   const drawTableHeader = () => {
     doc.font('Bold').fontSize(7.5);
-    const height = Math.max(...COLUMNS.map((c) => doc.heightOfString(c.label, { width: c.width - cellPadding * 2 }))) + cellPadding * 2;
+    const height = Math.max(...COLUMNS.map((c) => doc.heightOfString(t.columns[c.key], { width: c.width - cellPadding * 2 }))) + cellPadding * 2;
     doc.rect(MARGIN, y, contentWidth, height).fill(COLOR_HEADER_BG);
     let x = MARGIN;
     doc.fillColor(COLOR_TEXT);
     for (const col of COLUMNS) {
-      doc.text(col.label, x + cellPadding, y + cellPadding, { width: col.width - cellPadding * 2, align: col.align });
+      doc.text(t.columns[col.key], x + cellPadding, y + cellPadding, { width: col.width - cellPadding * 2, align: col.align });
       x += col.width;
     }
     y += height;
@@ -179,10 +194,10 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
   drawTableHeader();
 
   invoice.items.forEach((item, index) => {
-    const values: Record<string, string> = {
+    const values: Record<ColumnKey, string> = {
       index: `${index + 1}.`,
       name: item.name,
-      unit: item.unit,
+      unit: translateUnit(t, item.unit),
       quantity: qtyFormat.format(item.quantity),
       unitPrice: money(item.unitPrice),
       netAmount: money(item.netAmount),
@@ -210,7 +225,7 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     for (const col of COLUMNS) {
       const opts = { width: col.width - cellPadding * 2, align: col.align };
       doc.font(col.key === 'totalAmount' ? 'Bold' : 'Regular').fontSize(8.5).fillColor(COLOR_TEXT);
-      doc.text(values[col.key] ?? '', x + cellPadding, y + cellPadding, opts);
+      doc.text(values[col.key], x + cellPadding, y + cellPadding, opts);
       if (col.key === 'name' && item.description) {
         doc.font('Regular').fontSize(7).fillColor(COLOR_MUTED).text(item.description, opts);
       }
@@ -224,11 +239,11 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
   // ── Totals ──────────────────────────────────────────────────────────────
   const breakdown = vatBreakdown(invoice.items);
   const totalsRows: [string, string, boolean][] = [
-    ['Ukupno bez PDV-a', `${money(invoice.subtotal)} ${currency}`, false],
+    [t.subtotal, `${money(invoice.subtotal)} ${currency}`, false],
     ...breakdown.map(
-      (g): [string, string, boolean] => [`PDV ${qtyFormat.format(g.rate)}% (osnovica ${money(g.base)})`, `${money(g.vat)} ${currency}`, false],
+      (g): [string, string, boolean] => [t.vatGroup(qtyFormat.format(g.rate), money(g.base)), `${money(g.vat)} ${currency}`, false],
     ),
-    ['Ukupan PDV', `${money(invoice.vatTotal)} ${currency}`, false],
+    [t.vatTotal, `${money(invoice.vatTotal)} ${currency}`, false],
   ];
   const totalsWidth = 260;
   const totalsX = MARGIN + contentWidth - totalsWidth;
@@ -246,15 +261,15 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     y += 16;
   }
   doc.rect(totalsX, y, totalsWidth, 26).fill(COLOR_TEXT);
-  doc.font('Bold').fontSize(10).fillColor('#ffffff').text('UKUPNO ZA UPLATU', totalsX + 8, y + 8, { width: totalsWidth - 120 });
+  doc.font('Bold').fontSize(10).fillColor('#ffffff').text(t.amountDue, totalsX + 8, y + 8, { width: totalsWidth - 120 });
   doc.text(`${money(invoice.total)} ${currency}`, totalsX + totalsWidth - 120, y + 8, { width: 112, align: 'right' });
   y += 26 + 20;
 
   // ── Payment info & notes ────────────────────────────────────────────────
   doc.fillColor(COLOR_TEXT);
   const paymentLines = [
-    invoice.seller.bankAccount && `Žiro račun: ${invoice.seller.bankAccount}${invoice.seller.bankName ? ` (${invoice.seller.bankName})` : ''}`,
-    `Poziv na broj: ${invoice.number}`,
+    invoice.seller.bankAccount && `${t.bankAccount}: ${invoice.seller.bankAccount}${invoice.seller.bankName ? ` (${invoice.seller.bankName})` : ''}`,
+    `${t.reference}: ${invoice.number}`,
   ].filter(Boolean) as string[];
 
   const writeBlock = (title: string, text: string) => {
@@ -269,9 +284,9 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     y = doc.y + 12;
   };
 
-  writeBlock('Podaci za plaćanje', paymentLines.join('\n'));
+  writeBlock(t.paymentInfo, paymentLines.join('\n'));
   if (invoice.notes) {
-    writeBlock('Napomena', invoice.notes);
+    writeBlock(t.notes, invoice.notes);
   }
 
   // ── Stamps / signature at the bottom of the last page ──────────────────
@@ -286,7 +301,7 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     doc.text(invoice.issuedBy, MARGIN, stampTop + stampAreaHeight - 28, { width: 160, align: 'center', lineBreak: false, ellipsis: true });
   }
   doc.font('Regular').fontSize(8).fillColor(COLOR_MUTED);
-  doc.text('Fakturu izdao', MARGIN, stampTop + stampAreaHeight - 10, { width: 160, align: 'center' });
+  doc.text(t.issuedBy, MARGIN, stampTop + stampAreaHeight - 10, { width: 160, align: 'center' });
   doc.moveTo(MARGIN, stampTop + stampAreaHeight - 14).lineTo(MARGIN + 160, stampTop + stampAreaHeight - 14).strokeColor(COLOR_BORDER).stroke();
 
   const stampWidth = 120;
@@ -309,8 +324,8 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
     const footerY = doc.page.height - MARGIN - 10;
     doc.page.margins.bottom = 0;
     doc.font('Regular').fontSize(7.5).fillColor(COLOR_MUTED);
-    doc.text(`${invoice.seller.name} · Faktura ${invoice.number}`, MARGIN, footerY, { width: contentWidth / 2, lineBreak: false });
-    doc.text(`Strana ${i + 1} od ${range.count}`, MARGIN + contentWidth / 2, footerY, {
+    doc.text(`${invoice.seller.name} · ${t.documentName} ${invoice.number}`, MARGIN, footerY, { width: contentWidth / 2, lineBreak: false });
+    doc.text(t.page(i + 1, range.count), MARGIN + contentWidth / 2, footerY, {
       width: contentWidth / 2,
       align: 'right',
       lineBreak: false,
@@ -321,6 +336,6 @@ export const generateInvoicePdf = async (invoice: InvoiceDocument, company: Comp
   return finished;
 };
 
-/** File name safe for Content-Disposition, e.g. "Faktura-INV-7-2026.pdf". */
-export const invoiceFileName = (invoice: InvoiceDocument) =>
-  `Faktura-${invoice.number.replace(/[^\w.-]+/g, '-')}.pdf`;
+/** File name safe for Content-Disposition, e.g. "Faktura-INV-7-2026.pdf" / "Rechnung-INV-7-2026.pdf". */
+export const invoiceFileName = (invoice: InvoiceDocument, language: InvoiceLanguage = 'sr') =>
+  `${PDF_LABELS[language].fileName}-${invoice.number.replace(/[^\w.-]+/g, '-')}.pdf`;

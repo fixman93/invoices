@@ -1,6 +1,9 @@
 export const CURRENCIES = ['EUR', 'RSD', 'BAM', 'USD', 'CHF', 'GBP'] as const
 export type Currency = (typeof CURRENCIES)[number]
 
+export const INVOICE_LANGUAGES = ['sr', 'sl', 'de'] as const
+export type InvoiceLanguage = (typeof INVOICE_LANGUAGES)[number]
+
 export const INVOICE_STATUSES = ['unpaid', 'paid', 'cancelled'] as const
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 

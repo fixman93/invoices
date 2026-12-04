@@ -1,11 +1,11 @@
 import type { ApiResponse } from '@/types/api'
-import type { Invoice, InvoiceInput, InvoiceListItem, InvoiceStatus } from '@/types/models'
+import type { Invoice, InvoiceInput, InvoiceLanguage, InvoiceListItem, InvoiceStatus } from '@/types/models'
 import { api } from './api'
 
 const base = (companyId: string) => `/companies/${companyId}/invoices`
 
-const fetchPdf = async (companyId: string, id: string) => {
-  const res = await api.get<Blob>(`${base(companyId)}/${id}/pdf`, { responseType: 'blob' })
+const fetchPdf = async (companyId: string, id: string, lang?: InvoiceLanguage) => {
+  const res = await api.get<Blob>(`${base(companyId)}/${id}/pdf`, { responseType: 'blob', params: { lang } })
   const disposition = String(res.headers['content-disposition'] ?? '')
   const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'faktura.pdf'
   return { blob: res.data, fileName }
@@ -25,8 +25,8 @@ export const invoiceService = {
     await api.delete(`${base(companyId)}/${id}`)
   },
 
-  downloadPdf: async (companyId: string, id: string) => {
-    const { blob, fileName } = await fetchPdf(companyId, id)
+  downloadPdf: async (companyId: string, id: string, lang?: InvoiceLanguage) => {
+    const { blob, fileName } = await fetchPdf(companyId, id, lang)
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -38,10 +38,10 @@ export const invoiceService = {
   },
 
   /** Opens the PDF in a new tab. The tab is opened synchronously so popup blockers allow it. */
-  previewPdf: async (companyId: string, id: string) => {
+  previewPdf: async (companyId: string, id: string, lang?: InvoiceLanguage) => {
     const tab = window.open('', '_blank')
     try {
-      const { blob } = await fetchPdf(companyId, id)
+      const { blob } = await fetchPdf(companyId, id, lang)
       const url = URL.createObjectURL(blob)
       if (tab) tab.location.href = url
       else window.location.href = url

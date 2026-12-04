@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { getCompany } from '../middleware/loadCompany.js';
 import { InvoiceModel } from '../models/Invoice.js';
 import { buildInvoiceData, reserveInvoiceNumber } from '../services/invoice.service.js';
+import { INVOICE_LANGUAGES, type InvoiceLanguage } from '../services/pdf.i18n.js';
 import { generateInvoicePdf, invoiceFileName } from '../services/pdf.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import type { InvoiceInput } from '../validators/invoice.validator.js';
@@ -62,10 +63,20 @@ export const deleteInvoice = async (req: Request, res: Response): Promise<void> 
   res.json({ success: true, message: 'Faktura je obrisana' });
 };
 
+const isInvoiceLanguage = (value: unknown): value is InvoiceLanguage =>
+  typeof value === 'string' && (INVOICE_LANGUAGES as readonly string[]).includes(value);
+
+/** GET …/pdf?lang=sr|sl|de – every invoice can be downloaded in each language (default: sr). */
 export const downloadInvoicePdf = async (req: Request, res: Response): Promise<void> => {
+  const { lang } = req.query;
+  if (lang !== undefined && !isInvoiceLanguage(lang)) {
+    throw new ApiError(400, `Nepodržan jezik. Dozvoljeno: ${INVOICE_LANGUAGES.join(', ')}`);
+  }
+  const language = lang ?? 'sr';
+
   const invoice = await findInvoice(req);
-  const pdf = await generateInvoicePdf(invoice, getCompany(req));
-  const fileName = invoiceFileName(invoice);
+  const pdf = await generateInvoicePdf(invoice, getCompany(req), language);
+  const fileName = invoiceFileName(invoice, language);
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Length', pdf.length);

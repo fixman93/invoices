@@ -1,4 +1,5 @@
 import { Download, FileText, Loader2, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
@@ -10,13 +11,22 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useInvoices } from '@/hooks/useInvoices'
 import { useCurrentCompany } from '@/layouts/company-context'
+import { INVOICE_LANGUAGES, type InvoiceLanguage } from '@/types/models'
 import { formatDate, formatMoney } from '@/utils/format'
+import { LANGUAGE_LABELS } from '@/utils/invoice'
 
 const InvoicesPage = () => {
   const company = useCurrentCompany()
   const navigate = useNavigate()
   const { data: invoices, isLoading, error, refetch } = useInvoices(company._id)
   const pdf = useDownloadPdf(company._id)
+  const [pendingLang, setPendingLang] = useState<InvoiceLanguage | null>(null)
+
+  const download = async (invoiceId: string, lang: InvoiceLanguage) => {
+    setPendingLang(lang)
+    await pdf.download(invoiceId, lang)
+    setPendingLang(null)
+  }
 
   const newButton = (
     <Button asChild>
@@ -53,7 +63,7 @@ const InvoicesPage = () => {
                 <TableHead>Rok plaćanja</TableHead>
                 <TableHead className="text-right">Ukupno</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="w-12" />
+                <TableHead className="text-right">Preuzmi PDF</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -71,19 +81,27 @@ const InvoicesPage = () => {
                   <TableCell>
                     <InvoiceStatusBadge status={invoice.status} />
                   </TableCell>
-                  <TableCell>
-                    <Button
-                      size="icon-sm"
-                      variant="ghost"
-                      aria-label={`Preuzmi PDF ${invoice.number}`}
-                      disabled={pdf.pendingId === invoice._id}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void pdf.download(invoice._id)
-                      }}
-                    >
-                      {pdf.pendingId === invoice._id ? <Loader2 className="animate-spin" /> : <Download />}
-                    </Button>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <div className="flex justify-end gap-1">
+                      {INVOICE_LANGUAGES.map((lang) => {
+                        const pending = pdf.pendingId === invoice._id && pendingLang === lang
+                        return (
+                          <Button
+                            key={lang}
+                            size="xs"
+                            variant="outline"
+                            className="min-w-14 font-mono uppercase"
+                            title={`Preuzmi PDF – ${LANGUAGE_LABELS[lang]}`}
+                            aria-label={`Preuzmi PDF ${invoice.number} – ${LANGUAGE_LABELS[lang]}`}
+                            disabled={pdf.pendingId === invoice._id}
+                            onClick={() => void download(invoice._id, lang)}
+                          >
+                            {pending ? <Loader2 className="animate-spin" /> : <Download />}
+                            {lang}
+                          </Button>
+                        )
+                      })}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

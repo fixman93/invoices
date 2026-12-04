@@ -1,10 +1,10 @@
-import { ChevronLeft, Download, ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { ChevronLeft, Pencil, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ErrorState } from '@/components/ErrorState'
 import { InvoiceTotals } from '@/components/invoices/InvoiceTotals'
-import { useDownloadPdf } from '@/components/invoices/useDownloadPdf'
+import { InvoicePdfButtons } from '@/components/invoices/InvoicePdfButtons'
 import { InvoiceStatusBadge } from '@/components/InvoiceStatusBadge'
 import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
@@ -37,13 +37,11 @@ const InvoiceDetailPage = () => {
   const navigate = useNavigate()
   const { data: invoice, isLoading, error, refetch } = useInvoice(company._id, invoiceId)
   const { setStatus, remove } = useInvoiceMutations(company._id)
-  const pdf = useDownloadPdf(company._id)
 
   if (isLoading) return <LoadingState />
   if (error || !invoice) return <ErrorState error={error ?? new Error('Faktura nije pronađena')} onRetry={() => void refetch()} />
 
   const stamps = company.stamps.filter((stamp) => invoice.stampIds.includes(stamp._id))
-  const pdfPending = pdf.pendingId === invoice._id
 
   return (
     <div className="space-y-6">
@@ -90,14 +88,6 @@ const InvoiceDetailPage = () => {
               Izmijeni
             </Link>
           </Button>
-          <Button variant="outline" disabled={pdfPending} onClick={() => void pdf.preview(invoice._id)}>
-            <ExternalLink />
-            Otvori PDF
-          </Button>
-          <Button disabled={pdfPending} onClick={() => void pdf.download(invoice._id)}>
-            {pdfPending ? <Loader2 className="animate-spin" /> : <Download />}
-            Preuzmi PDF
-          </Button>
           <ConfirmDialog
             trigger={
               <Button variant="ghost" size="icon" aria-label="Obriši fakturu">
@@ -118,6 +108,8 @@ const InvoiceDetailPage = () => {
           />
         </div>
       </div>
+
+      <InvoicePdfButtons companyId={company._id} invoiceId={invoice._id} />
 
       <Card>
         <CardContent className="space-y-8 py-2">

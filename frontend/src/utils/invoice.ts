@@ -1,5 +1,7 @@
 // Mirrors backend/src/utils/money.ts so the editor shows exactly what the server will store.
 
+import type { InvoiceLanguage } from '@/types/models'
+
 export const round2 = (value: number): number => {
   const sign = value < 0 ? -1 : 1
   return (sign * Math.round((Math.abs(value) + Number.EPSILON) * 100)) / 100
@@ -20,6 +22,12 @@ export const vatBreakdown = (items: { vatRate: number; netAmount: number; vatAmo
     groups.set(item.vatRate, group)
   }
   return [...groups.values()].sort((a, b) => b.rate - a.rate)
+}
+
+export const LANGUAGE_LABELS: Record<InvoiceLanguage, string> = {
+  sr: 'Srpski',
+  sl: 'Slovenački',
+  de: 'Njemački',
 }
 
 export const STATUS_LABELS = {
