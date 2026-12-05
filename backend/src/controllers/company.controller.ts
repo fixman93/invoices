@@ -4,6 +4,10 @@ import { ClientModel } from '../models/Client.js';
 import { CompanyModel } from '../models/Company.js';
 import { InvoiceModel } from '../models/Invoice.js';
 import { ProductModel } from '../models/Product.js';
+import { INVOICE_LANGUAGES, type InvoiceLanguage } from '../services/pdf.i18n.js';
+import { sampleInvoice } from '../services/pdf.preview.js';
+import { loadImages, renderInvoicePdf } from '../services/pdf.service.js';
+import { getInvoiceTemplate, INVOICE_TEMPLATE_IDS, isInvoiceTemplateId } from '../services/pdf.templates.js';
 import { deleteFile, uploadImage } from '../services/storage.service.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -99,4 +103,27 @@ export const deleteStamp = async (req: Request, res: Response): Promise<void> =>
   await deleteFile(key);
 
   res.json({ success: true, message: 'Pečat je obrisan', data: company });
+};
+
+/** GET /companies/:id/template-preview?template=modern&lang=sr – sample invoice with the company's data, logo and stamps. */
+export const previewTemplate = async (req: Request, res: Response): Promise<void> => {
+  const company = getCompany(req);
+  const { template, lang } = req.query;
+  if (template !== undefined && !isInvoiceTemplateId(template)) {
+    throw new ApiError(400, `Nepoznat šablon. Dozvoljeno: ${INVOICE_TEMPLATE_IDS.join(', ')}`);
+  }
+  const language: InvoiceLanguage = INVOICE_LANGUAGES.find((l) => l === lang) ?? 'sr';
+
+  const pdf = await renderInvoicePdf(
+    sampleInvoice(company),
+    await loadImages(company),
+    getInvoiceTemplate(template ?? company.invoiceTemplate),
+    language,
+  );
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Length', pdf.length);
+  res.setHeader('Content-Disposition', `inline; filename="sablon-${template ?? company.invoiceTemplate}.pdf"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(pdf);
 };

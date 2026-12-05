@@ -29,6 +29,7 @@ const CompanySettingsPage = () => {
         <CardContent>
           <CompanyForm
             key={company._id}
+            companyId={company._id}
             initial={toCompanyInput(company)}
             submitLabel="Sačuvaj promjene"
             isSubmitting={updateCompany.isPending}

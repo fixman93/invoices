@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { FormField } from '@/components/FormField'
 import { PartyFields } from '@/components/PartyFields'
+import { TemplatePicker } from './TemplatePicker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -15,9 +16,11 @@ interface CompanyFormProps {
   submitLabel: string
   isSubmitting: boolean
   onSubmit: (values: CompanyInput) => void
+  /** Set when editing an existing company – enables the template preview with real data. */
+  companyId?: string
 }
 
-export const CompanyForm = ({ initial = emptyCompany, submitLabel, isSubmitting, onSubmit }: CompanyFormProps) => {
+export const CompanyForm = ({ initial = emptyCompany, submitLabel, isSubmitting, onSubmit, companyId }: CompanyFormProps) => {
   const [values, setValues] = useState<CompanyInput>(initial)
   const patch = (next: Partial<CompanyInput>) => setValues((prev) => ({ ...prev, ...next }))
 
@@ -124,6 +127,16 @@ export const CompanyForm = ({ initial = emptyCompany, submitLabel, isSubmitting,
             />
           </FormField>
         </div>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold">Izgled fakture</h3>
+          <p className="text-xs text-muted-foreground">Šablon se koristi za sve PDF fakture ove firme. Promjena važi i za ranije izdate fakture.</p>
+        </div>
+        <TemplatePicker value={values.invoiceTemplate} onChange={(invoiceTemplate) => patch({ invoiceTemplate })} companyId={companyId} />
       </section>
 
       <div className="flex justify-end">

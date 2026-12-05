@@ -24,6 +24,7 @@ export const emptyCompany: CompanyInput = {
   invoicePrefix: '',
   invoiceNote: '',
   issuedBy: '',
+  invoiceTemplate: 'classic',
 }
 
 /** Copies only the keys of `template` from `source` (e.g. strips `_id`, `logo`… from a full document). */

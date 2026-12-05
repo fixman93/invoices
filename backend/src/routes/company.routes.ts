@@ -7,6 +7,7 @@ import {
   deleteStamp,
   getCompanyById,
   listCompanies,
+  previewTemplate,
   updateCompany,
   uploadLogo,
 } from '../controllers/company.controller.js';
@@ -34,6 +35,7 @@ router.post('/:companyId/logo', imageUpload.single('file'), uploadLogo);
 router.delete('/:companyId/logo', deleteLogo);
 router.post('/:companyId/stamps', imageUpload.single('file'), addStamp);
 router.delete('/:companyId/stamps/:stampId', deleteStamp);
+router.get('/:companyId/template-preview', previewTemplate);
 
 router.use('/:companyId/products', productRoutes);
 router.use('/:companyId/clients', clientRoutes);

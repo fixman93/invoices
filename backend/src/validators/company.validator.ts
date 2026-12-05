@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CURRENCIES } from '../models/Company.js';
+import { INVOICE_TEMPLATE_IDS } from '../services/pdf.templates.js';
 import { optionalText, partyShape } from './common.js';
 
 export const companySchema = z.object({
@@ -13,6 +14,7 @@ export const companySchema = z.object({
   invoicePrefix: optionalText(20),
   invoiceNote: optionalText(2000),
   issuedBy: optionalText(100),
+  invoiceTemplate: z.enum(INVOICE_TEMPLATE_IDS).optional(),
 });
 
 export const companyUpdateSchema = companySchema.partial();

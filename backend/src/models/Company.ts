@@ -1,3 +1,4 @@
+import { INVOICE_TEMPLATE_IDS } from '../services/pdf.templates.js';
 import { Schema, Types, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 
 export const CURRENCIES = ['EUR', 'RSD', 'BAM', 'USD', 'CHF', 'GBP'] as const;
@@ -40,6 +41,9 @@ const companySchema = new Schema(
     invoiceNote: { type: String, trim: true, maxlength: 2000, default: '' },
     /** Default name printed under "Fakturu izdao". */
     issuedBy: { type: String, trim: true, maxlength: 100, default: '' },
+
+    /** Look of the PDF – one of the templates in services/pdf.templates.ts. */
+    invoiceTemplate: { type: String, enum: INVOICE_TEMPLATE_IDS, default: 'classic' },
 
     logo: { type: imageSchema, default: null },
     stamps: { type: [imageSchema], default: [] },

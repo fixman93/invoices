@@ -1,5 +1,6 @@
 import type { ApiResponse } from '@/types/api'
 import type { Invoice, InvoiceInput, InvoiceLanguage, InvoiceListItem, InvoiceStatus, NextInvoiceNumber } from '@/types/models'
+import { openPdfInNewTab } from '@/utils/open-pdf'
 import { api } from './api'
 
 const base = (companyId: string) => `/companies/${companyId}/invoices`
@@ -27,6 +28,9 @@ export const invoiceService = {
     await api.delete(`${base(companyId)}/${id}`)
   },
 
+  /** The PDF as a Blob, e.g. for the embedded preview. */
+  getPdfBlob: async (companyId: string, id: string, lang?: InvoiceLanguage) => (await fetchPdf(companyId, id, lang)).blob,
+
   downloadPdf: async (companyId: string, id: string, lang?: InvoiceLanguage) => {
     const { blob, fileName } = await fetchPdf(companyId, id, lang)
     const url = URL.createObjectURL(blob)
@@ -39,18 +43,7 @@ export const invoiceService = {
     URL.revokeObjectURL(url)
   },
 
-  /** Opens the PDF in a new tab. The tab is opened synchronously so popup blockers allow it. */
-  previewPdf: async (companyId: string, id: string, lang?: InvoiceLanguage) => {
-    const tab = window.open('', '_blank')
-    try {
-      const { blob } = await fetchPdf(companyId, id, lang)
-      const url = URL.createObjectURL(blob)
-      if (tab) tab.location.href = url
-      else window.location.href = url
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch (error) {
-      tab?.close()
-      throw error
-    }
-  },
+  /** Opens the PDF in a new tab. */
+  previewPdf: (companyId: string, id: string, lang?: InvoiceLanguage) =>
+    openPdfInNewTab(async () => (await fetchPdf(companyId, id, lang)).blob),
 }

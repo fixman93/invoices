@@ -1,6 +1,20 @@
 export const CURRENCIES = ['EUR', 'RSD', 'BAM', 'USD', 'CHF', 'GBP'] as const
 export type Currency = (typeof CURRENCIES)[number]
 
+export const INVOICE_TEMPLATE_IDS = [
+  'classic',
+  'modern',
+  'minimal',
+  'elegant',
+  'corporate',
+  'emerald',
+  'bold',
+  'warm',
+  'compact',
+  'burgundy',
+] as const
+export type InvoiceTemplateId = (typeof INVOICE_TEMPLATE_IDS)[number]
+
 export const INVOICE_LANGUAGES = ['sr', 'sl', 'de'] as const
 export type InvoiceLanguage = (typeof INVOICE_LANGUAGES)[number]
 
@@ -43,6 +57,7 @@ export interface CompanySettings extends Party {
   invoicePrefix: string
   invoiceNote: string
   issuedBy: string
+  invoiceTemplate: InvoiceTemplateId
 }
 
 export interface Company extends CompanySettings {
@@ -50,6 +65,7 @@ export interface Company extends CompanySettings {
   logo: CompanyImage | null
   stamps: CompanyImage[]
   createdAt: string
+  updatedAt: string
 }
 
 export type CompanyInput = CompanySettings
@@ -117,6 +133,7 @@ export interface Invoice {
   issuedBy: string
   stampIds: string[]
   createdAt: string
+  updatedAt: string
 }
 
 export type InvoiceListItem = Pick<
