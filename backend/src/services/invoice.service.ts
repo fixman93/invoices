@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { ClientModel } from '../models/Client.js';
 import { CompanyModel, type CompanyDocument } from '../models/Company.js';
+import { InvoiceModel } from '../models/Invoice.js';
 import { ProductModel } from '../models/Product.js';
 import { ApiError } from '../utils/ApiError.js';
 import { calculateLine, round2 } from '../utils/money.js';
@@ -8,19 +9,55 @@ import type { InvoiceInput } from '../validators/invoice.validator.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Atomically reserves the next invoice number for the company, e.g. "INV-7/2026". Numbering restarts each year. */
-export const reserveInvoiceNumber = async (company: CompanyDocument, issueDate: Date): Promise<string> => {
-  const year = issueDate.getFullYear();
+export const formatInvoiceNumber = (prefix: string, sequence: number, year: number) => `${prefix}${sequence}/${year}`;
 
+/** { sequence: 45, year: 2026 } from "F-45/2026"; nulls if the number has another shape. */
+export const parseInvoiceNumber = (number: string) => {
+  const match = /(\d+)\/(\d{4})$/.exec(number);
+  return { sequence: match ? Number(match[1]) : null, year: match ? Number(match[2]) : null };
+};
+
+const MAX_SKIPS = 1000;
+
+const isNumberTaken = async (company: CompanyDocument, number: string, excludeId?: Types.ObjectId) =>
+  Boolean(await InvoiceModel.exists({ company: company._id, number, ...(excludeId && { _id: { $ne: excludeId } }) }));
+
+/** Throws 409 if another invoice of this company already uses the number. */
+export const assertNumberFree = async (company: CompanyDocument, number: string, excludeId?: Types.ObjectId) => {
+  if (await isNumberTaken(company, number, excludeId)) {
+    throw new ApiError(409, `Faktura broj ${number} već postoji`);
+  }
+};
+
+/** Highest number already used in `year` (0 if none), e.g. 12 when "F-12/2025" exists. */
+const maxSequenceInYear = async (company: CompanyDocument, year: number): Promise<number> => {
+  const invoices = await InvoiceModel.find({ company: company._id, number: { $regex: `/${year}$` } }, { number: 1, sequence: 1 }).lean();
+  return invoices.reduce((max, invoice) => Math.max(max, invoice.sequence ?? parseInvoiceNumber(invoice.number).sequence ?? 0), 0);
+};
+
+/**
+ * Next number for `year`, skipping numbers that are already used. Read-only.
+ * The counter's year continues from the counter; any other year continues from its highest existing number.
+ */
+export const suggestNextSequence = async (company: CompanyDocument, year: number): Promise<number> => {
+  const fresh = await CompanyModel.findById(company._id, { invoiceCounter: 1 }).lean();
+  const counter = fresh?.invoiceCounter;
+  let sequence = counter?.year === year ? (counter.value ?? 0) + 1 : (await maxSequenceInYear(company, year)) + 1;
+  for (let i = 0; i < MAX_SKIPS && (await isNumberTaken(company, formatInvoiceNumber(company.invoicePrefix, sequence, year))); i += 1) {
+    sequence += 1;
+  }
+  return sequence;
+};
+
+/** Atomically bumps the yearly counter by one. Numbering restarts each year. */
+const incrementCounter = async (company: CompanyDocument, year: number): Promise<number> => {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const sameYear = await CompanyModel.findOneAndUpdate(
       { _id: company._id, 'invoiceCounter.year': year },
       { $inc: { 'invoiceCounter.value': 1 } },
       { returnDocument: 'after', projection: { invoiceCounter: 1 } },
     );
-    if (sameYear) {
-      return `${company.invoicePrefix}${sameYear.invoiceCounter?.value ?? 1}/${year}`;
-    }
+    if (sameYear) return sameYear.invoiceCounter?.value ?? 1;
 
     // First invoice in a new year: reset the counter (only if nobody else already did).
     const reset = await CompanyModel.findOneAndUpdate(
@@ -28,12 +65,43 @@ export const reserveInvoiceNumber = async (company: CompanyDocument, issueDate: 
       { $set: { invoiceCounter: { year, value: 1 } } },
       { returnDocument: 'after', projection: { invoiceCounter: 1 } },
     );
-    if (reset) {
-      return `${company.invoicePrefix}1/${year}`;
-    }
+    if (reset) return 1;
+  }
+  throw new ApiError(409, 'Nije moguće dodijeliti broj fakture, pokušajte ponovo');
+};
+
+/** Reserves the next free number, e.g. "F-46/2026". Numbers already used (entered by hand) are skipped. */
+export const reserveInvoiceNumber = async (company: CompanyDocument, year: number) => {
+  // An earlier year than the counter's: continue that year's numbering without rewinding the current counter.
+  const fresh = await CompanyModel.findById(company._id, { invoiceCounter: 1 }).lean();
+  if ((fresh?.invoiceCounter?.year ?? 0) > year) {
+    const sequence = await suggestNextSequence(company, year);
+    return { sequence, number: formatInvoiceNumber(company.invoicePrefix, sequence, year) };
   }
 
+  for (let i = 0; i < MAX_SKIPS; i += 1) {
+    const sequence = await incrementCounter(company, year);
+    const number = formatInvoiceNumber(company.invoicePrefix, sequence, year);
+    if (!(await isNumberTaken(company, number))) return { sequence, number };
+  }
   throw new ApiError(409, 'Nije moguće dodijeliti broj fakture, pokušajte ponovo');
+};
+
+/** After a number is entered by hand, the next automatic number continues from it (45 → 46). */
+export const continueCounterFrom = async (company: CompanyDocument, year: number, sequence: number) => {
+  // Don't let an invoice back-dated to an earlier year rewind the current year's counter.
+  await CompanyModel.updateOne(
+    { _id: company._id, 'invoiceCounter.year': { $lte: year } },
+    { $set: { invoiceCounter: { year, value: sequence } } },
+  );
+};
+
+/** When the most recent invoice's number is corrected (e.g. typo 450 → 45), the counter follows it. */
+export const moveCounter = async (company: CompanyDocument, year: number, from: number, to: number) => {
+  await CompanyModel.updateOne(
+    { _id: company._id, 'invoiceCounter.year': year, 'invoiceCounter.value': from },
+    { $set: { 'invoiceCounter.value': to } },
+  );
 };
 
 const sellerSnapshot = (company: CompanyDocument) => ({

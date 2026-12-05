@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { useNextInvoiceNumber } from '@/hooks/useInvoices'
 import type { Client, Company, InvoiceInput, Product } from '@/types/models'
 import { addDays, formatMoney, formatNumber } from '@/utils/format'
 import { newLine, type InvoiceFormValues, type Line } from './invoice-form-values'
@@ -31,6 +32,15 @@ interface InvoiceFormProps {
 export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSubmitting, onSubmit }: InvoiceFormProps) => {
   const [values, setValues] = useState<InvoiceFormValues>(initial)
   const [dueTouched, setDueTouched] = useState(isEdit)
+  const [sequenceTouched, setSequenceTouched] = useState(isEdit)
+  const [yearTouched, setYearTouched] = useState(isEdit)
+
+  // The year in the number ("F-45/2026") follows the issue date unless it was typed in.
+  const issueYear = String(Number(values.issueDate.slice(0, 4)) || new Date().getFullYear())
+  const numberYear = yearTouched ? values.numberYear : issueYear
+  const year = Number(numberYear)
+  const nextNumber = useNextInvoiceNumber(company._id, year, !isEdit)
+  const sequence = sequenceTouched ? values.sequence : String(nextNumber.data?.sequence ?? '')
   const productMap = useMemo(() => new Map(products.map((p) => [p._id, p])), [products])
 
   const patch = (next: Partial<InvoiceFormValues>) => setValues((prev) => ({ ...prev, ...next }))
@@ -66,8 +76,22 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
       toast.error('Količina mora biti veća od 0')
       return
     }
+    const sequenceNumber = Number(sequence)
+    if (sequence !== '' && (!Number.isInteger(sequenceNumber) || sequenceNumber < 1)) {
+      toast.error('Broj fakture mora biti cijeli broj veći od 0')
+      return
+    }
+    // On edit, send the number only if it was changed, so other edits never renumber the invoice.
+    const numberChanged = !isEdit || sequence !== initial.sequence || numberYear !== initial.numberYear
+    if (numberChanged && (!Number.isInteger(year) || year < 2000 || year > 2100)) {
+      toast.error('Godina u broju fakture mora biti između 2000 i 2100')
+      return
+    }
+    const sendSequence = sequence !== '' && numberChanged
 
     onSubmit({
+      ...(sendSequence && { sequence: sequenceNumber }),
+      ...(numberChanged && { year }),
       clientId: values.clientId,
       issueDate: values.issueDate,
       serviceDate: values.serviceDate || null,
@@ -92,7 +116,7 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
     <form onSubmit={handleSubmit} className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Kupac i datumi</CardTitle>
+          <CardTitle>Broj, kupac i datumi</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FormField id="invoice-client" label="Kupac *" className="sm:col-span-2 lg:col-span-3">
@@ -123,6 +147,49 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
             </div>
           </FormField>
 
+          <FormField
+            id="invoice-sequence"
+            label="Broj fakture"
+            hint={
+              isEdit
+                ? 'Promjena broja ili godine ne mijenja ostale fakture.'
+                : 'Godina se uzima iz datuma izdavanja, a možete je i sami upisati. Sljedeća faktura dobija sljedeći broj.'
+            }
+          >
+            <div className="flex items-center gap-1.5">
+              {company.invoicePrefix && <span className="text-sm text-muted-foreground">{company.invoicePrefix}</span>}
+              <Input
+                id="invoice-sequence"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                max={999999}
+                placeholder={nextNumber.isLoading ? '…' : 'automatski'}
+                value={sequence}
+                onChange={(e) => {
+                  setSequenceTouched(true)
+                  patch({ sequence: e.target.value })
+                }}
+              />
+              <span className="text-sm text-muted-foreground">/</span>
+              <Input
+                id="invoice-number-year"
+                aria-label="Godina u broju fakture"
+                type="number"
+                inputMode="numeric"
+                min={2000}
+                max={2100}
+                step={1}
+                className="w-24 shrink-0"
+                value={numberYear}
+                onChange={(e) => {
+                  setYearTouched(true)
+                  patch({ numberYear: e.target.value })
+                }}
+              />
+            </div>
+          </FormField>
           <FormField id="invoice-issueDate" label="Datum izdavanja *">
             <Input
               id="invoice-issueDate"

@@ -98,6 +98,8 @@ export interface InvoiceParty extends Party {
 export interface Invoice {
   _id: string
   number: string
+  /** 45 in "F-45/2026"; null on older invoices. */
+  sequence?: number | null
   status: InvoiceStatus
   client: string | null
   issueDate: string
@@ -131,6 +133,10 @@ export interface InvoiceItemInput {
 
 export interface InvoiceInput {
   clientId: string
+  /** Manual number; omitted → next free number (new) or unchanged (edit). */
+  sequence?: number
+  /** Year in the number; omitted → year of the issue date (new) or unchanged (edit). */
+  year?: number
   issueDate: string
   serviceDate: string | null
   dueDate: string | null
@@ -139,4 +145,11 @@ export interface InvoiceInput {
   issuedBy: string
   stampIds: string[]
   items: InvoiceItemInput[]
+}
+
+export interface NextInvoiceNumber {
+  sequence: number
+  year: number
+  prefix: string
+  number: string
 }

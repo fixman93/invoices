@@ -13,6 +13,10 @@ export interface Line {
 }
 
 export interface InvoiceFormValues {
+  /** Empty on new invoices until edited – the suggested next number is shown instead. */
+  sequence: string
+  /** Year in the number; empty on new invoices until edited – the issue date's year is used instead. */
+  numberYear: string
   clientId: string
   issueDate: string
   serviceDate: string
@@ -28,7 +32,11 @@ export const newLine = (): Line => ({ key: crypto.randomUUID(), productId: '', q
 
 export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormValues => {
   if (invoice) {
+    const match = /(\d+)\/(\d{4})$/.exec(invoice.number)
+    const sequence = invoice.sequence ?? Number(match?.[1] ?? NaN)
     return {
+      sequence: Number.isFinite(sequence) ? String(sequence) : '',
+      numberYear: match?.[2] ?? '',
       clientId: invoice.client ?? '',
       issueDate: toDateInput(invoice.issueDate),
       serviceDate: toDateInput(invoice.serviceDate),
@@ -50,6 +58,8 @@ export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormV
 
   const today = toDateInput(new Date())
   return {
+    sequence: '',
+    numberYear: '',
     clientId: '',
     issueDate: today,
     serviceDate: today,

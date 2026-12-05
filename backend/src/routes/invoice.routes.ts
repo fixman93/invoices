@@ -4,6 +4,7 @@ import {
   deleteInvoice,
   downloadInvoicePdf,
   getInvoice,
+  getNextInvoiceNumber,
   listInvoices,
   updateInvoice,
   updateInvoiceStatus,
@@ -15,6 +16,7 @@ const router = Router({ mergeParams: true });
 
 router.get('/', listInvoices);
 router.post('/', validate(invoiceSchema), createInvoice);
+router.get('/next-number', getNextInvoiceNumber);
 router.get('/:invoiceId', getInvoice);
 router.put('/:invoiceId', validate(invoiceSchema), updateInvoice);
 router.patch('/:invoiceId/status', validate(invoiceStatusSchema), updateInvoiceStatus);

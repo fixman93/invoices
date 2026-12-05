@@ -1,5 +1,5 @@
 import type { ApiResponse } from '@/types/api'
-import type { Invoice, InvoiceInput, InvoiceLanguage, InvoiceListItem, InvoiceStatus } from '@/types/models'
+import type { Invoice, InvoiceInput, InvoiceLanguage, InvoiceListItem, InvoiceStatus, NextInvoiceNumber } from '@/types/models'
 import { api } from './api'
 
 const base = (companyId: string) => `/companies/${companyId}/invoices`
@@ -13,6 +13,8 @@ const fetchPdf = async (companyId: string, id: string, lang?: InvoiceLanguage) =
 
 export const invoiceService = {
   list: async (companyId: string) => (await api.get<ApiResponse<InvoiceListItem[]>>(base(companyId))).data.data,
+  nextNumber: async (companyId: string, year: number) =>
+    (await api.get<ApiResponse<NextInvoiceNumber>>(`${base(companyId)}/next-number`, { params: { year } })).data.data,
   get: async (companyId: string, id: string) =>
     (await api.get<ApiResponse<Invoice>>(`${base(companyId)}/${id}`)).data.data,
   create: async (companyId: string, body: InvoiceInput) =>

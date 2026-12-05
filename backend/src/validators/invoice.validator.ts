@@ -15,6 +15,10 @@ export const invoiceItemInputSchema = z.object({
 
 export const invoiceSchema = z.object({
   clientId: objectId,
+  /** Optional manual invoice number (45 → "F-45/2026"). Omitted → next free number. */
+  sequence: z.coerce.number().int('Broj fakture mora biti cijeli broj').min(1, 'Broj fakture mora biti veći od 0').max(999_999).optional(),
+  /** Optional year in the number ("F-45/2026"). Omitted → year of the issue date. */
+  year: z.coerce.number().int('Godina mora biti cijeli broj').min(2000, 'Neispravna godina').max(2100, 'Neispravna godina').optional(),
   issueDate: dateInput,
   serviceDate: dateInput.nullable().optional().default(null),
   dueDate: dateInput.nullable().optional(),

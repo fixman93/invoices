@@ -37,6 +37,8 @@ const invoiceSchema = new Schema(
     company: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
     client: { type: Schema.Types.ObjectId, ref: 'Client', default: null },
     number: { type: String, required: true },
+    /** Sequential part of the number (45 in "F-45/2026"). Missing on invoices created before it was stored. */
+    sequence: { type: Number, default: null },
     status: { type: String, enum: INVOICE_STATUSES, default: 'unpaid' },
     issueDate: { type: Date, required: true },
     /** Datum prometa */
