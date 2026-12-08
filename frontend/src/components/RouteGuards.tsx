@@ -11,6 +11,13 @@ export const ProtectedRoute = () => {
   return <Outlet />
 }
 
+/** Only for admins – everyone else is sent back to their companies. */
+export const AdminRoute = () => {
+  const { user } = useAuth()
+  if (!user?.isAdmin) return <Navigate to="/companies" replace />
+  return <Outlet />
+}
+
 export const GuestRoute = () => {
   const { user, isLoading } = useAuth()
 

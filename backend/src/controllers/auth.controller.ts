@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import type { CookieOptions, Request, Response } from 'express';
-import { isProduction } from '../config/env.js';
+import { isAdminEmail, isProduction } from '../config/env.js';
 import { AUTH_COOKIE } from '../middleware/auth.js';
 import { UserModel, type UserDocument } from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -16,7 +16,12 @@ const cookieOptions: CookieOptions = {
   path: '/',
 };
 
-const toPublicUser = (user: UserDocument) => ({ id: user.id as string, name: user.name, email: user.email });
+const toPublicUser = (user: UserDocument) => ({
+  id: user.id as string,
+  name: user.name,
+  email: user.email,
+  isAdmin: isAdminEmail(user.email),
+});
 
 const sendAuth = (res: Response, user: UserDocument, status = 200) => {
   res.cookie(AUTH_COOKIE, signToken(user.id as string), { ...cookieOptions, maxAge: COOKIE_MAX_AGE });

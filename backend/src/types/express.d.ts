@@ -5,6 +5,8 @@ declare global {
     interface Request {
       /** Set by `requireAuth`. */
       userId?: string;
+      /** Set by `requireAuth`. */
+      userEmail?: string;
       /** Set by `loadCompany` – the company owned by the current user. */
       company?: CompanyDocument;
     }

@@ -15,6 +15,9 @@ const required = (name: string): string => {
 
 const optional = (name: string): string => process.env[name]?.trim() ?? '';
 
+/** Admin accounts hardcoded so production works without extra config. */
+const DEFAULT_ADMIN_EMAILS = ['civcicboris93@gmail.com'];
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: toNumber(process.env.PORT, 5000),
@@ -28,6 +31,10 @@ export const env = {
   mongoDbName: process.env.MONGO_DB_NAME ?? 'invoices',
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
+  /** Accounts that can manage all users (e.g. reset passwords): DEFAULT_ADMIN_EMAILS + optional ADMIN_EMAILS (comma-separated). */
+  adminEmails: [...DEFAULT_ADMIN_EMAILS, ...(process.env.ADMIN_EMAILS ?? '').split(',')]
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
   r2: {
     accountId: optional('R2_ACCOUNT_ID'),
     accessKeyId: optional('R2_ACCESS_KEY_ID'),
@@ -43,3 +50,5 @@ export const isProduction = env.nodeEnv === 'production';
 export const isR2Configured = Boolean(
   env.r2.accountId && env.r2.accessKeyId && env.r2.secretAccessKey && env.r2.bucket && env.r2.publicUrl,
 );
+
+export const isAdminEmail = (email: string) => env.adminEmails.includes(email.toLowerCase());

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { GuestRoute, ProtectedRoute } from '@/components/RouteGuards'
+import { AdminRoute, GuestRoute, ProtectedRoute } from '@/components/RouteGuards'
 import { Toaster } from '@/components/ui/sonner'
 import AuthLayout from '@/layouts/AuthLayout'
 import CompanyLayout from '@/layouts/CompanyLayout'
@@ -10,6 +10,7 @@ import { isUnauthorized } from '@/services/api'
 import { AuthProvider } from '@/store/AuthProvider'
 import { LoadingState } from '@/components/LoadingState'
 
+const AdminUsersPage = lazy(() => import('@/pages/AdminUsersPage'))
 const ClientsPage = lazy(() => import('@/pages/ClientsPage'))
 const CompaniesPage = lazy(() => import('@/pages/CompaniesPage'))
 const CompanySettingsPage = lazy(() => import('@/pages/CompanySettingsPage'))
@@ -59,6 +60,9 @@ const App = () => (
                   <Route path="products" element={<ProductsPage />} />
                   <Route path="clients" element={<ClientsPage />} />
                   <Route path="settings" element={<CompanySettingsPage />} />
+                </Route>
+                <Route element={<AdminRoute />}>
+                  <Route path="/admin/users" element={<AdminUsersPage />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

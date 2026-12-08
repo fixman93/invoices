@@ -25,6 +25,14 @@ export interface User {
   id: string
   name: string
   email: string
+  /** Admins (ADMIN_EMAILS on the server) can manage all users. */
+  isAdmin: boolean
+}
+
+export interface AdminUser extends User {
+  createdAt: string
+  passwordChangedAt: string | null
+  companies: number
 }
 
 export interface Party {

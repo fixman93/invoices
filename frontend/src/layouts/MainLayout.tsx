@@ -1,4 +1,4 @@
-import { FileText, LogOut, User as UserIcon } from 'lucide-react'
+import { FileText, LogOut, User as UserIcon, Users } from 'lucide-react'
 import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
@@ -44,6 +44,15 @@ const MainLayout = () => {
                 <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {user?.isAdmin && (
+                <>
+                  <DropdownMenuItem onSelect={() => navigate('/admin/users')}>
+                    <Users />
+                    Korisnici
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onSelect={() => void handleLogout()}>
                 <LogOut />
                 Odjavi se
