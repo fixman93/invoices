@@ -17,7 +17,9 @@ const CompanySettingsPage = lazy(() => import('@/pages/CompanySettingsPage'))
 const InvoiceDetailPage = lazy(() => import('@/pages/InvoiceDetailPage'))
 const InvoiceEditorPage = lazy(() => import('@/pages/InvoiceEditorPage'))
 const InvoicesPage = lazy(() => import('@/pages/InvoicesPage'))
+const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'))
 const NewCompanyPage = lazy(() => import('@/pages/NewCompanyPage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
 const ProductsPage = lazy(() => import('@/pages/ProductsPage'))
@@ -43,6 +45,8 @@ const App = () => (
               <Route element={<AuthLayout />}>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
               </Route>
             </Route>
 

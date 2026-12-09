@@ -52,6 +52,12 @@ const LoginPage = () => {
               onChange={(e) => setPassword(e.target.value)}
             />
           </FormField>
+          <Link
+            to="/forgot-password"
+            className="-mt-2 justify-self-end text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Zaboravili ste lozinku?
+          </Link>
         </CardContent>
         <CardFooter className="flex-col gap-3">
           <Button type="submit" className="w-full" disabled={submitting}>

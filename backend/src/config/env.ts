@@ -35,6 +35,17 @@ export const env = {
   adminEmails: [...DEFAULT_ADMIN_EMAILS, ...(process.env.ADMIN_EMAILS ?? '').split(',')]
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean),
+  /** Frontend URL used in e-mail links. Only this (never a request header) is trusted, so links can't be pointed elsewhere. */
+  appUrl: (
+    process.env.APP_URL?.trim() ||
+    (process.env.NODE_ENV === 'production' ? 'https://frontend-eight-theta-77.vercel.app' : 'http://localhost:5173')
+  ).replace(/\/+$/, ''),
+  mail: {
+    mailersendApiKey: optional('MAILERSEND_API_KEY'),
+    /** Must be on a domain verified in MailerSend. */
+    fromEmail: optional('MAIL_FROM_EMAIL') || 'info@fixman-app.online',
+    fromName: process.env.MAIL_FROM_NAME?.trim() || 'Fakture',
+  },
   r2: {
     accountId: optional('R2_ACCOUNT_ID'),
     accessKeyId: optional('R2_ACCESS_KEY_ID'),
@@ -52,3 +63,5 @@ export const isR2Configured = Boolean(
 );
 
 export const isAdminEmail = (email: string) => env.adminEmails.includes(email.toLowerCase());
+
+export const isMailConfigured = Boolean(env.mail.mailersendApiKey && env.mail.fromEmail);

@@ -6,6 +6,8 @@ export interface AuthContextValue {
   isLoading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
+  /** Sets a new password from a "forgot password" link and logs in. */
+  resetPassword: (token: string, password: string) => Promise<void>
   logout: () => Promise<void>
 }
 

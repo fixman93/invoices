@@ -8,6 +8,10 @@ export const authService = {
     (await api.post<ApiResponse<User>>('/auth/login', body)).data.data,
   register: async (body: { name: string; email: string; password: string }) =>
     (await api.post<ApiResponse<User>>('/auth/register', body)).data.data,
+  forgotPassword: async (email: string) =>
+    (await api.post<ApiResponse<null>>('/auth/forgot-password', { email })).data,
+  resetPassword: async (body: { token: string; password: string }) =>
+    (await api.post<ApiResponse<User>>('/auth/reset-password', body)).data.data,
   logout: async () => {
     await api.post('/auth/logout')
   },

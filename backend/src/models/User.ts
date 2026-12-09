@@ -7,6 +7,9 @@ const userSchema = new Schema(
     password: { type: String, required: true, select: false },
     /** Sessions (JWTs) issued before this moment are rejected – set when an admin resets the password. */
     passwordChangedAt: { type: Date, default: null },
+    /** SHA-256 of the "forgot password" token (the token itself is only in the e-mail). */
+    resetPasswordTokenHash: { type: String, default: null, select: false },
+    resetPasswordExpires: { type: Date, default: null, select: false },
   },
   { timestamps: true },
 );

@@ -48,6 +48,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isLoading,
       login: async (email, password) => setUser(await authService.login({ email, password })),
       register: async (name, email, password) => setUser(await authService.register({ name, email, password })),
+      resetPassword: async (token, password) => setUser(await authService.resetPassword({ token, password })),
       logout: async () => {
         try {
           await authService.logout()
