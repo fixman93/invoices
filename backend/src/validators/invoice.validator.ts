@@ -13,6 +13,16 @@ export const invoiceItemInputSchema = z.object({
   vatRate: z.coerce.number().min(0).max(100).optional(),
 });
 
+/** Free item without a product, e.g. a lump sum ("paušal"): own name, description and amount. */
+export const customItemInputSchema = z.object({
+  name: z.string().trim().min(1, 'Unesite naziv dodatne stavke').max(200),
+  description: z.string().trim().max(1000).optional().default(''),
+  /** Net amount (without VAT). */
+  amount: z.coerce.number().min(0, 'Iznos ne može biti negativan').max(1_000_000_000),
+  /** Optional – defaults to the company VAT rate. */
+  vatRate: z.coerce.number().min(0).max(100).optional(),
+});
+
 export const invoiceSchema = z.object({
   clientId: objectId,
   /** Optional manual invoice number (45 → "F-45/2026"). Omitted → next free number. */
@@ -27,7 +37,11 @@ export const invoiceSchema = z.object({
   issuedBy: z.string().trim().max(100).optional(),
   status: z.enum(INVOICE_STATUSES).optional().default('unpaid'),
   stampIds: z.array(objectId).optional(),
-  items: z.array(invoiceItemInputSchema).min(1, 'Faktura mora imati bar jednu stavku').max(200),
+  items: z.array(invoiceItemInputSchema).max(200).optional().default([]),
+  customItems: z.array(customItemInputSchema).max(100).optional().default([]),
+}).refine((invoice) => invoice.items.length + invoice.customItems.length > 0, {
+  message: 'Faktura mora imati bar jednu stavku',
+  path: ['items'],
 });
 
 export const invoiceStatusSchema = z.object({

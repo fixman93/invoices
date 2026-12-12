@@ -18,6 +18,8 @@ const partySnapshotSchema = new Schema(
 const invoiceItemSchema = new Schema(
   {
     product: { type: Schema.Types.ObjectId, ref: 'Product', default: null },
+    /** Free item (lump sum) typed on the invoice – not linked to a product. */
+    custom: { type: Boolean, default: false },
     name: { type: String, required: true },
     description: { type: String, default: '' },
     code: { type: String, default: '' },

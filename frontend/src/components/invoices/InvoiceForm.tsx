@@ -19,7 +19,7 @@ import { CategoryDot } from '@/components/categories/CategoryBadge'
 import { UNCATEGORIZED_LABEL } from '@/utils/categories'
 import type { Category, Client, Company, InvoiceInput, Product } from '@/types/models'
 import { addDays, formatMoney, formatNumber } from '@/utils/format'
-import { newLine, type InvoiceFormValues, type Line } from './invoice-form-values'
+import { newCustomLine, newLine, type CustomLine, type InvoiceFormValues, type Line } from './invoice-form-values'
 import { calculateLine, round2 } from '@/utils/invoice'
 
 interface InvoiceFormProps {
@@ -64,6 +64,8 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
   const patch = (next: Partial<InvoiceFormValues>) => setValues((prev) => ({ ...prev, ...next }))
   const patchLine = (key: string, next: Partial<Line>) =>
     patch({ lines: values.lines.map((line) => (line.key === key ? { ...line, ...next } : line)) })
+  const patchCustom = (key: string, next: Partial<CustomLine>) =>
+    patch({ customLines: values.customLines.map((line) => (line.key === key ? { ...line, ...next } : line)) })
 
   // Live calculation – same rounding as the server.
   const rows = values.lines.map((line) => {
@@ -73,8 +75,14 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
     const vatRate = line.lockedVatRate ?? product?.vatRate ?? company.vatRate
     return { line, product, quantity, unitPrice, vatRate, ...calculateLine(quantity, unitPrice, vatRate) }
   })
-  const subtotal = round2(rows.reduce((sum, r) => sum + r.netAmount, 0))
-  const vatTotal = round2(rows.reduce((sum, r) => sum + r.vatAmount, 0))
+  const customRows = values.customLines.map((line) => {
+    const amount = Number(line.amount) || 0
+    const vatRate = line.vatRate === '' ? company.vatRate : Number(line.vatRate) || 0
+    return { line, amount, vatRate, ...calculateLine(1, amount, vatRate) }
+  })
+  const allRows = [...rows, ...customRows]
+  const subtotal = round2(allRows.reduce((sum, r) => sum + r.netAmount, 0))
+  const vatTotal = round2(allRows.reduce((sum, r) => sum + r.vatAmount, 0))
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -82,16 +90,31 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
       toast.error('Izaberite kupca')
       return
     }
-    if (rows.length === 0) {
-      toast.error('Dodajte bar jednu stavku')
+    // Untouched empty rows are ignored, so an invoice can have only free items (or only products).
+    const productRows = rows.filter((r) => r.line.productId || r.line.storedName)
+    const filledCustom = customRows.filter((r) => r.line.name.trim() || r.line.amount !== '' || r.line.description.trim())
+    if (productRows.length + filledCustom.length === 0) {
+      toast.error('Dodajte bar jednu stavku – proizvod ili dodatnu stavku')
       return
     }
-    if (rows.some((r) => !r.product)) {
+    if (productRows.some((r) => !r.product)) {
       toast.error('Izaberite proizvod u svakoj stavci')
       return
     }
-    if (rows.some((r) => r.quantity <= 0)) {
+    if (productRows.some((r) => r.quantity <= 0)) {
       toast.error('Količina mora biti veća od 0')
+      return
+    }
+    if (filledCustom.some((r) => !r.line.name.trim())) {
+      toast.error('Unesite naziv svake dodatne stavke')
+      return
+    }
+    if (filledCustom.some((r) => r.line.amount === '' || Number(r.line.amount) < 0 || Number.isNaN(Number(r.line.amount)))) {
+      toast.error('Unesite iznos svake dodatne stavke')
+      return
+    }
+    if (filledCustom.some((r) => r.line.vatRate !== '' && (Number(r.line.vatRate) < 0 || Number(r.line.vatRate) > 100))) {
+      toast.error('PDV dodatne stavke mora biti između 0 i 100')
       return
     }
     const sequenceNumber = Number(sequence)
@@ -118,7 +141,13 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
       notes: values.notes,
       issuedBy: values.issuedBy,
       stampIds: values.stampIds,
-      items: rows.map((r) => ({
+      customItems: filledCustom.map((r) => ({
+        name: r.line.name.trim(),
+        description: r.line.description.trim(),
+        amount: r.amount,
+        ...(r.line.vatRate !== '' && { vatRate: Number(r.line.vatRate) }),
+      })),
+      items: productRows.map((r) => ({
         productId: r.line.productId,
         quantity: r.quantity,
         ...(r.line.lockedPrice !== undefined && { unitPrice: r.line.lockedPrice }),
@@ -249,8 +278,8 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
         </CardHeader>
         <CardContent className="space-y-4">
           {products.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm">
-              <p className="text-muted-foreground">Ova firma još nema proizvoda.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed p-4 text-sm">
+              <p className="text-muted-foreground">Ova firma još nema proizvoda. Možete dodati dodatne stavke ispod ili prvo napraviti proizvode.</p>
               <Button asChild variant="outline" size="sm">
                 <Link to={`/companies/${company._id}/products`}>Dodaj proizvode</Link>
               </Button>
@@ -337,7 +366,7 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
                             size="icon-sm"
                             variant="ghost"
                             aria-label="Ukloni stavku"
-                            disabled={values.lines.length === 1}
+                            disabled={values.lines.length === 1 && values.customLines.length === 0}
                             onClick={() => patch({ lines: values.lines.filter((l) => l.key !== line.key) })}
                           >
                             <Trash2 />
@@ -350,17 +379,105 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
               </div>
               <Button type="button" variant="outline" size="sm" onClick={() => patch({ lines: [...values.lines, newLine()] })}>
                 <Plus />
-                Dodaj stavku
+                Dodaj proizvod
               </Button>
-              <InvoiceTotals
-                items={rows}
-                subtotal={subtotal}
-                vatTotal={vatTotal}
-                total={round2(subtotal + vatTotal)}
-                currency={company.currency}
-              />
             </>
           )}
+
+          <div className="space-y-3 border-t pt-4">
+            <div>
+              <h3 className="text-sm font-semibold">Dodatne stavke</h3>
+              <p className="text-xs text-muted-foreground">
+                Slobodan opis i iznos bez biranja proizvoda – npr. paušal, putni troškovi, popust na uslugu. Iznos je bez PDV-a.
+              </p>
+            </div>
+
+            {customRows.map(({ line, vatAmount, totalAmount }, index) => (
+              <div key={line.key} className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-12 sm:items-start">
+                <div className="col-span-2 grid gap-2 sm:col-span-6">
+                  <Input
+                    aria-label={`Naziv dodatne stavke ${index + 1}`}
+                    placeholder="Naziv, npr. Paušal za mjesec decembar"
+                    maxLength={200}
+                    value={line.name}
+                    onChange={(e) => patchCustom(line.key, { name: e.target.value })}
+                  />
+                  <Textarea
+                    aria-label={`Opis dodatne stavke ${index + 1}`}
+                    placeholder="Opis (opciono) – ispisuje se ispod naziva"
+                    rows={1}
+                    maxLength={1000}
+                    className="min-h-9 resize-y"
+                    value={line.description}
+                    onChange={(e) => patchCustom(line.key, { description: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-1 sm:col-span-2">
+                  <Label htmlFor={`custom-amount-${line.key}`} className="text-xs text-muted-foreground">
+                    Iznos ({company.currency})
+                  </Label>
+                  <Input
+                    id={`custom-amount-${line.key}`}
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={line.amount}
+                    onChange={(e) => patchCustom(line.key, { amount: e.target.value })}
+                  />
+                </div>
+                <div className="grid gap-1 sm:col-span-2">
+                  <Label htmlFor={`custom-vat-${line.key}`} className="text-xs text-muted-foreground">
+                    PDV %
+                  </Label>
+                  <Input
+                    id={`custom-vat-${line.key}`}
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    placeholder={String(company.vatRate)}
+                    value={line.vatRate}
+                    onChange={(e) => patchCustom(line.key, { vatRate: e.target.value })}
+                  />
+                </div>
+                <div className="col-span-2 flex items-start justify-between gap-2 sm:col-span-2 sm:flex-col sm:items-end">
+                  <div className="text-right text-sm sm:pt-5">
+                    <p className="font-medium tabular-nums">{formatMoney(totalAmount)}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">PDV {formatMoney(vatAmount)}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Ukloni dodatnu stavku ${index + 1}`}
+                    onClick={() => patch({ customLines: values.customLines.filter((l) => l.key !== line.key) })}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </div>
+            ))}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => patch({ customLines: [...values.customLines, newCustomLine()] })}
+            >
+              <Plus />
+              Dodaj dodatnu stavku
+            </Button>
+          </div>
+
+          <InvoiceTotals
+            items={allRows}
+            subtotal={subtotal}
+            vatTotal={vatTotal}
+            total={round2(subtotal + vatTotal)}
+            currency={company.currency}
+          />
         </CardContent>
       </Card>
 

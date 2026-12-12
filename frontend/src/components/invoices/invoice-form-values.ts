@@ -12,6 +12,16 @@ export interface Line {
   storedName?: string
 }
 
+/** Free item (lump sum) – all fields as typed. */
+export interface CustomLine {
+  key: string
+  name: string
+  description: string
+  amount: string
+  /** Empty = company VAT rate. */
+  vatRate: string
+}
+
 export interface InvoiceFormValues {
   /** Empty on new invoices until edited – the suggested next number is shown instead. */
   sequence: string
@@ -26,9 +36,12 @@ export interface InvoiceFormValues {
   issuedBy: string
   stampIds: string[]
   lines: Line[]
+  customLines: CustomLine[]
 }
 
 export const newLine = (): Line => ({ key: crypto.randomUUID(), productId: '', quantity: '1' })
+
+export const newCustomLine = (): CustomLine => ({ key: crypto.randomUUID(), name: '', description: '', amount: '', vatRate: '' })
 
 export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormValues => {
   if (invoice) {
@@ -45,7 +58,16 @@ export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormV
       notes: invoice.notes,
       issuedBy: invoice.issuedBy ?? '',
       stampIds: invoice.stampIds,
-      lines: invoice.items.map((item) => ({
+      customLines: invoice.items
+        .filter((item) => item.custom)
+        .map((item) => ({
+          key: item._id,
+          name: item.name,
+          description: item.description,
+          amount: String(item.unitPrice),
+          vatRate: String(item.vatRate),
+        })),
+      lines: invoice.items.filter((item) => !item.custom).map((item) => ({
         key: item._id,
         productId: item.product ?? '',
         quantity: String(item.quantity),
@@ -69,6 +91,7 @@ export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormV
     issuedBy: company.issuedBy ?? '',
     stampIds: company.stamps.map((stamp) => stamp._id),
     lines: [newLine()],
+    customLines: [],
   }
 }
 

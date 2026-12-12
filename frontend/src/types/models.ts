@@ -119,6 +119,8 @@ export type ClientInput = Party
 export interface InvoiceItem {
   _id: string
   product: string | null
+  /** Free item (lump sum) typed on the invoice, not linked to a product. */
+  custom?: boolean
   name: string
   description: string
   code: string
@@ -174,6 +176,15 @@ export interface InvoiceItemInput {
   vatRate?: number
 }
 
+/** Free item without a product: own name, description and net amount. */
+export interface CustomItemInput {
+  name: string
+  description: string
+  amount: number
+  /** Omitted = company VAT rate. */
+  vatRate?: number
+}
+
 export interface InvoiceInput {
   clientId: string
   /** Manual number; omitted → next free number (new) or unchanged (edit). */
@@ -188,6 +199,7 @@ export interface InvoiceInput {
   issuedBy: string
   stampIds: string[]
   items: InvoiceItemInput[]
+  customItems: CustomItemInput[]
 }
 
 export interface NextInvoiceNumber {

@@ -144,7 +144,8 @@ export const buildInvoiceData = async (company: CompanyDocument, input: InvoiceI
     const vatRate = item.vatRate ?? product.vatRate ?? company.vatRate;
 
     return {
-      product: product._id,
+      product: product._id as Types.ObjectId | null,
+      custom: false,
       name: product.name,
       description: product.description,
       code: product.code,
@@ -155,6 +156,24 @@ export const buildInvoiceData = async (company: CompanyDocument, input: InvoiceI
       ...calculateLine(item.quantity, unitPrice, vatRate),
     };
   });
+
+  // Free items go after the products, in the order they were entered.
+  for (const item of input.customItems) {
+    const unitPrice = round2(item.amount);
+    const vatRate = item.vatRate ?? company.vatRate;
+    items.push({
+      product: null,
+      custom: true,
+      name: item.name,
+      description: item.description,
+      code: '',
+      unit: '', // the unit column is too narrow for "paušal" – left empty, quantity 1
+      quantity: 1,
+      unitPrice,
+      vatRate,
+      ...calculateLine(1, unitPrice, vatRate),
+    });
+  }
 
   const subtotal = round2(items.reduce((sum, item) => sum + item.netAmount, 0));
   const vatTotal = round2(items.reduce((sum, item) => sum + item.vatAmount, 0));
