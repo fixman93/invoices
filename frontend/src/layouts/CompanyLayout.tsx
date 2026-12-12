@@ -1,4 +1,4 @@
-import { Building2, ChevronLeft } from 'lucide-react'
+import { Building2, ChevronLeft, Eye } from 'lucide-react'
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingState } from '@/components/LoadingState'
@@ -23,10 +23,32 @@ const CompanyLayout = () => {
   return (
     <div className="space-y-6">
       <div className="space-y-4">
-        <Link to="/companies" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-4" />
-          Sve firme
-        </Link>
+        {company.access?.readOnly && company.access.owner ? (
+          <Link
+            to={`/admin/users/${company.access.owner.id}`}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ChevronLeft className="size-4" />
+            Korisnik {company.access.owner.name}
+          </Link>
+        ) : (
+          <Link to="/companies" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ChevronLeft className="size-4" />
+            Sve firme
+          </Link>
+        )}
+        {company.access?.readOnly && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+            <Eye className="mt-0.5 size-4 shrink-0" />
+            <p>
+              <span className="font-medium">Admin pregled – samo čitanje.</span> Firma pripada korisniku{' '}
+              <span className="font-medium">
+                {company.access.owner?.name} ({company.access.owner?.email})
+              </span>
+              . Možete pregledati sve i preuzimati PDF-ove, ali ne i mijenjati podatke.
+            </p>
+          </div>
+        )}
         <div className="flex items-center gap-3">
           <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40">
             {company.logo ? (

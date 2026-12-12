@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useProductFilters } from '@/hooks/useProductFilters'
 import { useCategories, useProductMutations, useProducts } from '@/hooks/useProducts'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { getApiErrorMessage } from '@/services/api'
 import type { Product } from '@/types/models'
 import { categoryMap, UNCATEGORIZED_LABEL } from '@/utils/categories'
@@ -30,6 +30,7 @@ const productsLabel = (n: number) => (n === 1 ? '1 proizvod' : `${n} proizvoda`)
 
 const ProductsPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const { data: products, isLoading, error, refetch } = useProducts(company._id)
   const { data: categories = [] } = useCategories(company._id)
   const { remove, bulkSetCategory, bulkDelete } = useProductMutations(company._id)
@@ -114,6 +115,7 @@ const ProductsPage = () => {
         title="Proizvodi i usluge"
         description="Cijene su bez PDV-a."
         actions={
+          readOnly ? undefined : (
           <>
             <CategoryDialog
               companyId={company._id}
@@ -127,19 +129,21 @@ const ProductsPage = () => {
             />
             {addButton}
           </>
+          )
         }
       />
 
       {isLoading && <LoadingState />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {products?.length === 0 && (
-        <EmptyState icon={Package} title="Nema proizvoda" description="Dodajte proizvode ili usluge koje prodajete." action={addButton} />
+        <EmptyState icon={Package} title="Nema proizvoda" description="Dodajte proizvode ili usluge koje prodajete." action={readOnly ? undefined : addButton} />
       )}
 
       {products && products.length > 0 && (
         <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <CategorySidebar
             companyId={company._id}
+            readOnly={readOnly}
             categories={categories}
             total={allProducts.length}
             uncategorized={uncategorizedCount}
@@ -151,7 +155,7 @@ const ProductsPage = () => {
           />
 
           <div className="min-w-0 space-y-4">
-            {uncategorizedCount > 0 && category !== 'none' && (
+            {uncategorizedCount > 0 && category !== 'none' && !readOnly && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-muted/40 px-4 py-3 text-sm">
                 <p>
                   <span className="font-medium">{productsLabel(uncategorizedCount)}</span>{' '}
@@ -168,6 +172,7 @@ const ProductsPage = () => {
 
             <ProductToolbar
               companyId={company._id}
+              readOnly={readOnly}
               currency={company.currency}
               filters={filters}
               setFilters={setFilters}
@@ -209,7 +214,7 @@ const ProductsPage = () => {
                     <Button variant="outline" onClick={clearAll}>
                       Očisti filtere
                     </Button>
-                  ) : category !== 'none' ? (
+                  ) : category !== 'none' && !readOnly ? (
                     addButton
                   ) : undefined
                 }
@@ -219,6 +224,7 @@ const ProductsPage = () => {
                 <Table className="min-w-[760px]">
                   <TableHeader>
                     <TableRow>
+                      {!readOnly && (
                       <TableHead className="w-10">
                         <Checkbox
                           aria-label="Označi sve prikazane"
@@ -226,13 +232,14 @@ const ProductsPage = () => {
                           onCheckedChange={toggleAll}
                         />
                       </TableHead>
+                      )}
                       <TableHead>Naziv</TableHead>
                       <TableHead>Kategorija</TableHead>
                       <TableHead>Jed.</TableHead>
                       <TableHead className="text-right">Cijena bez PDV</TableHead>
                       <TableHead className="text-right">PDV</TableHead>
                       <TableHead className="text-right">Cijena sa PDV</TableHead>
-                      <TableHead className="w-20" />
+                      {!readOnly && <TableHead className="w-20" />}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -240,6 +247,7 @@ const ProductsPage = () => {
                       <ProductRow
                         key={product._id}
                         product={product}
+                        readOnly={readOnly}
                         selected={selected.has(product._id)}
                         onToggle={() => toggleOne(product._id)}
                         onMove={(categoryId) => moveProducts([product._id], categoryId)}
@@ -261,7 +269,7 @@ const ProductsPage = () => {
       )}
 
       {/* Floating bar for the selected products */}
-      {selectedVisible.length > 0 && (
+      {selectedVisible.length > 0 && !readOnly && (
         <div className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-xl border bg-popover px-3 py-2 shadow-lg">
           <span className="px-1 text-sm font-medium">{selectedVisible.length} izabrano</span>
           <DropdownMenu>
@@ -313,6 +321,7 @@ const ProductsPage = () => {
 
 interface ProductRowProps {
   product: Product
+  readOnly: boolean
   selected: boolean
   onToggle: () => void
   onMove: (categoryId: string | null) => void
@@ -320,7 +329,7 @@ interface ProductRowProps {
   onDelete: () => void
 }
 
-const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete }: ProductRowProps) => {
+const ProductRow = ({ product, readOnly, selected, onToggle, onMove, onMoveToNew, onDelete }: ProductRowProps) => {
   const company = useCurrentCompany()
   const { data: categories = [] } = useCategories(company._id)
   const category = categories.find((c) => c._id === product.category) ?? null
@@ -329,9 +338,11 @@ const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete
 
   return (
     <TableRow data-state={selected ? 'selected' : undefined}>
-      <TableCell>
-        <Checkbox aria-label={`Označi ${product.name}`} checked={selected} onCheckedChange={onToggle} />
-      </TableCell>
+      {!readOnly && (
+        <TableCell>
+          <Checkbox aria-label={`Označi ${product.name}`} checked={selected} onCheckedChange={onToggle} />
+        </TableCell>
+      )}
       <TableCell className="max-w-72">
         <p className="truncate font-medium">{product.name}</p>
         {(product.code || product.description) && (
@@ -343,6 +354,9 @@ const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete
         )}
       </TableCell>
       <TableCell>
+        {readOnly ? (
+          <CategoryBadge category={category} />
+        ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -358,6 +372,7 @@ const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete
             <MoveToCategoryItems categories={categories} current={product.category} onSelect={onMove} onCreateNew={onMoveToNew} />
           </DropdownMenuContent>
         </DropdownMenu>
+        )}
       </TableCell>
       <TableCell>{product.unit}</TableCell>
       <TableCell className="text-right tabular-nums">{formatMoney(product.price, company.currency)}</TableCell>
@@ -365,6 +380,7 @@ const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete
         {formatNumber(vatRate)}%{product.vatRate === null && <span className="text-muted-foreground"> (firma)</span>}
       </TableCell>
       <TableCell className="text-right tabular-nums">{formatMoney(totalAmount, company.currency)}</TableCell>
+      {!readOnly && (
       <TableCell>
         <div className="flex justify-end gap-1">
           <ProductDialog
@@ -388,6 +404,7 @@ const ProductRow = ({ product, selected, onToggle, onMove, onMoveToNew, onDelete
           />
         </div>
       </TableCell>
+      )}
     </TableRow>
   )
 }

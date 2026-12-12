@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ErrorState } from '@/components/ErrorState'
 import { InvoiceForm } from '@/components/invoices/InvoiceForm'
@@ -9,12 +9,13 @@ import { PageHeader } from '@/components/PageHeader'
 import { useClients } from '@/hooks/useClients'
 import { useInvoice, useInvoiceMutations } from '@/hooks/useInvoices'
 import { useProducts } from '@/hooks/useProducts'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { getApiErrorMessage } from '@/services/api'
 import type { InvoiceInput } from '@/types/models'
 
 const InvoiceEditorPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const { invoiceId } = useParams()
   const navigate = useNavigate()
 
@@ -26,6 +27,7 @@ const InvoiceEditorPage = () => {
   const queries = [products, clients, ...(invoiceId ? [invoice] : [])]
   const failed = queries.find((q) => q.error)
 
+  if (readOnly) return <Navigate to={`/companies/${company._id}/invoices${invoiceId ? `/${invoiceId}` : ''}`} replace />
   if (failed) return <ErrorState error={failed.error} onRetry={() => queries.forEach((q) => void q.refetch())} />
   if (queries.some((q) => q.isLoading) || !products.data || !clients.data || (invoiceId && !invoice.data)) {
     return <LoadingState />

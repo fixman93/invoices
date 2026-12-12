@@ -9,11 +9,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useClientMutations, useClients } from '@/hooks/useClients'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { getApiErrorMessage } from '@/services/api'
 
 const ClientsPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const { data: clients, isLoading, error, refetch } = useClients(company._id)
   const { remove } = useClientMutations(company._id)
 
@@ -31,12 +32,12 @@ const ClientsPage = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Kupci" description="Firme i osobe kojima izdajete fakture." actions={addButton} />
+      <PageHeader title="Kupci" description="Firme i osobe kojima izdajete fakture." actions={readOnly ? undefined : addButton} />
 
       {isLoading && <LoadingState />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {clients?.length === 0 && (
-        <EmptyState icon={Users} title="Nema kupaca" description="Dodajte kupca da biste mu izdali fakturu." action={addButton} />
+        <EmptyState icon={Users} title="Nema kupaca" description="Dodajte kupca da biste mu izdali fakturu." action={readOnly ? undefined : addButton} />
       )}
 
       {clients && clients.length > 0 && (
@@ -62,6 +63,7 @@ const ClientsPage = () => {
                   <TableCell>{client.taxId || '—'}</TableCell>
                   <TableCell>{client.email || '—'}</TableCell>
                   <TableCell>
+                    {!readOnly && (
                     <div className="flex justify-end gap-1">
                       <ClientDialog
                         companyId={company._id}
@@ -88,6 +90,7 @@ const ClientsPage = () => {
                         }
                       />
                     </div>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

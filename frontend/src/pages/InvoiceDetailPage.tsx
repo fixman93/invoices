@@ -10,13 +10,14 @@ import { LoadingState } from '@/components/LoadingState'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useInvoice, useInvoiceMutations } from '@/hooks/useInvoices'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { getApiErrorMessage } from '@/services/api'
 import { INVOICE_STATUSES, type InvoiceStatus } from '@/types/models'
 import { STATUS_LABELS } from '@/utils/invoice'
 
 const InvoiceDetailPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const { invoiceId = '' } = useParams()
   const navigate = useNavigate()
   const { data: invoice, isLoading, error, refetch } = useInvoice(company._id, invoiceId)
@@ -41,6 +42,8 @@ const InvoiceDetailPage = () => {
           <InvoiceStatusBadge status={invoice.status} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!readOnly && (
+            <>
           <Select
             value={invoice.status}
             onValueChange={(status) =>
@@ -88,6 +91,8 @@ const InvoiceDetailPage = () => {
               })
             }
           />
+            </>
+          )}
         </div>
       </div>
 

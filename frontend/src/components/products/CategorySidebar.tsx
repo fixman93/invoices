@@ -8,6 +8,8 @@ import { UNCATEGORIZED_LABEL } from '@/utils/categories'
 
 interface CategorySidebarProps {
   companyId: string
+  /** Admin view – no creating categories. */
+  readOnly?: boolean
   categories: Category[]
   total: number
   uncategorized: number
@@ -24,7 +26,7 @@ interface Item {
 }
 
 /** Category navigation: a vertical list on desktop, scrollable chips on phones. */
-export const CategorySidebar = ({ companyId, categories, total, uncategorized, active, onSelect }: CategorySidebarProps) => {
+export const CategorySidebar = ({ companyId, readOnly = false, categories, total, uncategorized, active, onSelect }: CategorySidebarProps) => {
   const items: Item[] = [
     { value: 'all', label: 'Svi proizvodi', count: total, icon: <Layers className="size-3.5 text-muted-foreground" /> },
     ...categories.map((c) => ({ value: c._id, label: c.name, count: c.productCount, icon: <CategoryDot category={c} /> })),
@@ -73,7 +75,7 @@ export const CategorySidebar = ({ companyId, categories, total, uncategorized, a
             <span className={cn('tabular-nums', active === item.value ? 'opacity-70' : 'text-muted-foreground')}>{item.count}</span>
           </button>
         ))}
-        {newCategory(true)}
+        {!readOnly && newCategory(true)}
       </nav>
 
       {/* Desktop */}
@@ -96,10 +98,10 @@ export const CategorySidebar = ({ companyId, categories, total, uncategorized, a
               <span className="text-xs text-muted-foreground tabular-nums">{item.count}</span>
             </button>
           ))}
-          {categories.length === 0 && (
+          {categories.length === 0 && !readOnly && (
             <p className="px-2 py-2 text-xs text-muted-foreground">Još nema kategorija. Napravite prvu da grupišete proizvode.</p>
           )}
-          <div className="border-t pt-1">{newCategory(false)}</div>
+          {!readOnly && <div className="border-t pt-1">{newCategory(false)}</div>}
         </div>
       </nav>
     </>

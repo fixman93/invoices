@@ -4,6 +4,7 @@ import { CategoryModel } from '../models/Category.js';
 import { ClientModel } from '../models/Client.js';
 import { CompanyModel } from '../models/Company.js';
 import { InvoiceModel } from '../models/Invoice.js';
+import { UserModel } from '../models/User.js';
 import { ProductModel } from '../models/Product.js';
 import { INVOICE_LANGUAGES, type InvoiceLanguage } from '../services/pdf.i18n.js';
 import { sampleInvoice } from '../services/pdf.preview.js';
@@ -24,8 +25,23 @@ export const createCompany = async (req: Request, res: Response): Promise<void> 
   res.status(201).json({ success: true, message: 'Firma je kreirana', data: company });
 };
 
-export const getCompanyById = (req: Request, res: Response): void => {
-  res.json({ success: true, message: 'OK', data: getCompany(req) });
+/** Includes `access` so the frontend knows whether it may edit (owner) or only view (admin). */
+export const getCompanyById = async (req: Request, res: Response): Promise<void> => {
+  const company = getCompany(req);
+  const readOnly = Boolean(req.companyReadOnly);
+  const owner = readOnly ? await UserModel.findById(company.owner, { name: 1, email: 1 }).lean() : null;
+
+  res.json({
+    success: true,
+    message: 'OK',
+    data: {
+      ...company.toJSON(),
+      access: {
+        readOnly,
+        owner: owner ? { id: String(owner._id), name: owner.name, email: owner.email } : null,
+      },
+    },
+  });
 };
 
 export const updateCompany = async (req: Request, res: Response): Promise<void> => {

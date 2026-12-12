@@ -7,18 +7,20 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useDeleteCompany, useUpdateCompany } from '@/hooks/useCompanies'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { getApiErrorMessage } from '@/services/api'
 import { toCompanyInput } from '@/utils/forms'
 
 const CompanySettingsPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const navigate = useNavigate()
   const updateCompany = useUpdateCompany(company._id)
   const deleteCompany = useDeleteCompany()
 
   return (
-    <div className="space-y-6">
+    // Read-only (admin view): everything stays visible, every control is disabled.
+    <fieldset disabled={readOnly} className="min-w-0 space-y-6">
       <CompanyImages company={company} />
 
       <Card>
@@ -43,6 +45,7 @@ const CompanySettingsPage = () => {
         </CardContent>
       </Card>
 
+      {!readOnly && (
       <Card className="border-destructive/40">
         <CardHeader>
           <CardTitle>Brisanje firme</CardTitle>
@@ -71,7 +74,8 @@ const CompanySettingsPage = () => {
           />
         </CardContent>
       </Card>
-    </div>
+      )}
+    </fieldset>
   )
 }
 

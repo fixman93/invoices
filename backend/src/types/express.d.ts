@@ -9,6 +9,8 @@ declare global {
       userEmail?: string;
       /** Set by `loadCompany` – the company owned by the current user. */
       company?: CompanyDocument;
+      /** Set by `loadCompany` when an admin views someone else's company (read-only). */
+      companyReadOnly?: boolean;
     }
   }
 }

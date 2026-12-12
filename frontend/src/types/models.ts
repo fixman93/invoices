@@ -33,6 +33,26 @@ export interface AdminUser extends User {
   createdAt: string
   passwordChangedAt: string | null
   companies: number
+  invoices: number
+}
+
+export interface AdminCompanySummary {
+  _id: string
+  name: string
+  city: string
+  taxId: string
+  currency: Currency
+  logo: CompanyImage | null
+  createdAt: string
+  counts: { invoices: number; products: number; clients: number; categories: number }
+  invoicedTotal: number
+  unpaidTotal: number
+  lastInvoiceDate: string | null
+}
+
+export interface AdminUserDetail {
+  user: Omit<AdminUser, 'companies' | 'invoices'>
+  companies: AdminCompanySummary[]
 }
 
 export interface Party {
@@ -68,8 +88,16 @@ export interface CompanySettings extends Party {
   invoiceTemplate: InvoiceTemplateId
 }
 
+export interface CompanyAccess {
+  /** true = an admin is viewing someone else's company; all changes are rejected. */
+  readOnly: boolean
+  owner: { id: string; name: string; email: string } | null
+}
+
 export interface Company extends CompanySettings {
   _id: string
+  /** Present on GET /companies/:id. */
+  access?: CompanyAccess
   logo: CompanyImage | null
   stamps: CompanyImage[]
   createdAt: string

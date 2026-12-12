@@ -16,6 +16,8 @@ const ANY = '__any__'
 
 interface ProductToolbarProps {
   companyId: string
+  /** Admin view – no renaming / deleting categories. */
+  readOnly?: boolean
   currency: string
   filters: ProductFilters
   setFilters: (patch: Partial<ProductFilters>) => void
@@ -30,6 +32,7 @@ interface ProductToolbarProps {
 
 export const ProductToolbar = ({
   companyId,
+  readOnly = false,
   currency,
   filters,
   setFilters,
@@ -50,7 +53,7 @@ export const ProductToolbar = ({
       {activeCategory && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CategoryBadge category={activeCategory} className="px-3 py-1 text-sm" />
-          <div className="flex gap-1">
+          <div className={readOnly ? 'hidden' : 'flex gap-1'}>
             <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
               <Pencil />
               Preimenuj / boja

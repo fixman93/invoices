@@ -10,6 +10,7 @@ import { isUnauthorized } from '@/services/api'
 import { AuthProvider } from '@/store/AuthProvider'
 import { LoadingState } from '@/components/LoadingState'
 
+const AdminUserDetailPage = lazy(() => import('@/pages/AdminUserDetailPage'))
 const AdminUsersPage = lazy(() => import('@/pages/AdminUsersPage'))
 const ClientsPage = lazy(() => import('@/pages/ClientsPage'))
 const CompaniesPage = lazy(() => import('@/pages/CompaniesPage'))
@@ -67,6 +68,7 @@ const App = () => (
                 </Route>
                 <Route element={<AdminRoute />}>
                   <Route path="/admin/users" element={<AdminUsersPage />} />
+                  <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

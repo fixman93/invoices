@@ -1,9 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 import { isValidObjectId } from 'mongoose';
+import { isAdminEmail } from '../config/env.js';
 import { CompanyModel } from '../models/Company.js';
 import { ApiError } from '../utils/ApiError.js';
 
-/** Loads `req.params.companyId` and makes sure it belongs to the logged-in user. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Loads `req.params.companyId` and checks access: the owner has full access,
+ * an admin may open any company read-only (all changes are rejected).
+ */
 export const loadCompany = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   const { companyId } = req.params;
 
@@ -11,9 +17,18 @@ export const loadCompany = async (req: Request, _res: Response, next: NextFuncti
     throw new ApiError(404, 'Firma nije pronađena');
   }
 
-  const company = await CompanyModel.findOne({ _id: companyId, owner: req.userId });
-  if (!company) {
+  const company = await CompanyModel.findById(companyId);
+  const isOwner = company?.owner.toString() === req.userId;
+  const isAdmin = Boolean(req.userEmail && isAdminEmail(req.userEmail));
+  if (!company || (!isOwner && !isAdmin)) {
     throw new ApiError(404, 'Firma nije pronađena');
+  }
+
+  if (!isOwner) {
+    if (!READ_METHODS.has(req.method)) {
+      throw new ApiError(403, 'Admin pregled – izmjene tuđih firmi nisu dozvoljene');
+    }
+    req.companyReadOnly = true;
   }
 
   req.company = company;

@@ -5,6 +5,9 @@ const usersKey = ['admin', 'users'] as const
 
 export const useAdminUsers = () => useQuery({ queryKey: usersKey, queryFn: adminService.listUsers })
 
+export const useAdminUser = (userId: string) =>
+  useQuery({ queryKey: [...usersKey, userId], queryFn: () => adminService.getUser(userId), enabled: Boolean(userId) })
+
 export const useSetUserPassword = () => {
   const queryClient = useQueryClient()
   return useMutation({

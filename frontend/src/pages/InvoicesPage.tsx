@@ -10,13 +10,14 @@ import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useInvoices } from '@/hooks/useInvoices'
-import { useCurrentCompany } from '@/layouts/company-context'
+import { useCurrentCompany, useReadOnly } from '@/layouts/company-context'
 import { INVOICE_LANGUAGES, type InvoiceLanguage } from '@/types/models'
 import { formatDate, formatMoney } from '@/utils/format'
 import { LANGUAGE_LABELS } from '@/utils/invoice'
 
 const InvoicesPage = () => {
   const company = useCurrentCompany()
+  const readOnly = useReadOnly()
   const navigate = useNavigate()
   const { data: invoices, isLoading, error, refetch } = useInvoices(company._id)
   const pdf = useDownloadPdf(company._id)
@@ -39,7 +40,7 @@ const InvoicesPage = () => {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Fakture" actions={newButton} />
+      <PageHeader title="Fakture" actions={readOnly ? undefined : newButton} />
 
       {isLoading && <LoadingState />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -48,7 +49,7 @@ const InvoicesPage = () => {
           icon={FileText}
           title="Još nema faktura"
           description="Napravite prvu fakturu od proizvoda i kupaca ove firme."
-          action={newButton}
+          action={readOnly ? undefined : newButton}
         />
       )}
 
