@@ -13,4 +13,10 @@ export const productService = {
   remove: async (companyId: string, id: string) => {
     await api.delete(`${base(companyId)}/${id}`)
   },
+  /** Moves products into a category (`null` = remove from category). */
+  bulkSetCategory: async (companyId: string, productIds: string[], category: string | null) =>
+    (await api.post<ApiResponse<{ matched: number; modified: number }>>(`${base(companyId)}/bulk-category`, { productIds, category }))
+      .data.data,
+  bulkDelete: async (companyId: string, productIds: string[]) =>
+    (await api.post<ApiResponse<{ deleted: number }>>(`${base(companyId)}/bulk-delete`, { productIds })).data.data,
 }

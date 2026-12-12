@@ -3,6 +3,8 @@ import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mong
 const productSchema = new Schema(
   {
     company: { type: Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
+    /** `null` = uncategorised (all products created before categories existed). */
+    category: { type: Schema.Types.ObjectId, ref: 'Category', default: null, index: true },
     name: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, trim: true, maxlength: 1000, default: '' },
     code: { type: String, trim: true, maxlength: 50, default: '' },

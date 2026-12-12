@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { getCompany } from '../middleware/loadCompany.js';
+import { CategoryModel } from '../models/Category.js';
 import { ClientModel } from '../models/Client.js';
 import { CompanyModel } from '../models/Company.js';
 import { InvoiceModel } from '../models/Invoice.js';
@@ -39,6 +40,7 @@ export const deleteCompany = async (req: Request, res: Response): Promise<void> 
 
   await Promise.all([
     ProductModel.deleteMany({ company: company._id }),
+    CategoryModel.deleteMany({ company: company._id }),
     ClientModel.deleteMany({ company: company._id }),
     InvoiceModel.deleteMany({ company: company._id }),
   ]);

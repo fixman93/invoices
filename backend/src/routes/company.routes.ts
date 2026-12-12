@@ -15,6 +15,7 @@ import { loadCompany } from '../middleware/loadCompany.js';
 import { imageUpload } from '../middleware/upload.js';
 import { validate } from '../middleware/validate.js';
 import { companySchema, companyUpdateSchema } from '../validators/company.validator.js';
+import categoryRoutes from './category.routes.js';
 import clientRoutes from './client.routes.js';
 import invoiceRoutes from './invoice.routes.js';
 import productRoutes from './product.routes.js';
@@ -38,6 +39,7 @@ router.delete('/:companyId/stamps/:stampId', deleteStamp);
 router.get('/:companyId/template-preview', previewTemplate);
 
 router.use('/:companyId/products', productRoutes);
+router.use('/:companyId/categories', categoryRoutes);
 router.use('/:companyId/clients', clientRoutes);
 router.use('/:companyId/invoices', invoiceRoutes);
 

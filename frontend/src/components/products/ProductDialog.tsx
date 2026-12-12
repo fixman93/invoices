@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react'
+import { Loader2, Plus } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { FormField } from '@/components/FormField'
@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { useProductMutations } from '@/hooks/useProducts'
+import { CategoryDialog } from '@/components/categories/CategoryDialog'
+import { CategoryDot } from '@/components/categories/CategoryBadge'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useCategories, useProductMutations } from '@/hooks/useProducts'
 import { getApiErrorMessage } from '@/services/api'
 import type { Company, Product, ProductInput } from '@/types/models'
+import { UNCATEGORIZED_LABEL } from '@/utils/categories'
+
+const NONE = '__none__'
 
 interface FormValues {
   name: string
@@ -17,33 +23,39 @@ interface FormValues {
   unit: string
   price: string
   vatRate: string
+  category: string
 }
 
-const toForm = (product?: Product): FormValues => ({
+const toForm = (product?: Product, defaultCategory?: string | null): FormValues => ({
   name: product?.name ?? '',
   description: product?.description ?? '',
   code: product?.code ?? '',
   unit: product?.unit ?? 'kom',
   price: product ? String(product.price) : '',
   vatRate: product?.vatRate == null ? '' : String(product.vatRate),
+  category: (product ? product.category : defaultCategory) ?? NONE,
 })
 
 interface ProductDialogProps {
   company: Company
   product?: Product
   trigger: ReactNode
+  /** Pre-selected category for a new product (e.g. the category currently being viewed). */
+  defaultCategory?: string | null
 }
 
-export const ProductDialog = ({ company, product, trigger }: ProductDialogProps) => {
+export const ProductDialog = ({ company, product, trigger, defaultCategory }: ProductDialogProps) => {
   const [open, setOpen] = useState(false)
-  const [values, setValues] = useState<FormValues>(() => toForm(product))
+  const [values, setValues] = useState<FormValues>(() => toForm(product, defaultCategory))
+  const [creatingCategory, setCreatingCategory] = useState(false)
+  const { data: categories = [] } = useCategories(company._id)
   const { create, update } = useProductMutations(company._id)
   const mutation = product ? update : create
 
   const patch = (next: Partial<FormValues>) => setValues((prev) => ({ ...prev, ...next }))
 
   const onOpenChange = (next: boolean) => {
-    if (next) setValues(toForm(product))
+    if (next) setValues(toForm(product, defaultCategory))
     setOpen(next)
   }
 
@@ -56,6 +68,7 @@ export const ProductDialog = ({ company, product, trigger }: ProductDialogProps)
       unit: values.unit.trim() || 'kom',
       price: Number(values.price),
       vatRate: values.vatRate === '' ? null : Number(values.vatRate),
+      category: values.category === NONE ? null : values.category,
     }
     const options = {
       onSuccess: () => {
@@ -81,6 +94,31 @@ export const ProductDialog = ({ company, product, trigger }: ProductDialogProps)
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="product-name" label="Naziv *" className="sm:col-span-2">
               <Input id="product-name" required maxLength={200} value={values.name} onChange={(e) => patch({ name: e.target.value })} />
+            </FormField>
+            <FormField id="product-category" label="Kategorija" className="sm:col-span-2">
+              <div className="flex gap-2">
+                <Select value={values.category} onValueChange={(category) => patch({ category })}>
+                  <SelectTrigger id="product-category" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>
+                      <CategoryDot category={null} />
+                      <span className="text-muted-foreground">{UNCATEGORIZED_LABEL}</span>
+                    </SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c._id} value={c._id}>
+                        <CategoryDot category={c} />
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="button" variant="outline" className="shrink-0" onClick={() => setCreatingCategory(true)}>
+                  <Plus />
+                  Nova
+                </Button>
+              </div>
             </FormField>
             <FormField id="product-description" label="Opis" className="sm:col-span-2">
               <Textarea
@@ -129,6 +167,12 @@ export const ProductDialog = ({ company, product, trigger }: ProductDialogProps)
             </Button>
           </DialogFooter>
         </form>
+        <CategoryDialog
+          companyId={company._id}
+          open={creatingCategory}
+          onOpenChange={setCreatingCategory}
+          onSaved={(category) => patch({ category: category._id })}
+        />
       </DialogContent>
     </Dialog>
   )

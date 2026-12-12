@@ -88,9 +88,27 @@ export interface Product {
   price: number
   /** `null` = company default VAT rate. */
   vatRate: number | null
+  /** Category id; `null` = uncategorised. */
+  category: string | null
+  createdAt: string
 }
 
-export type ProductInput = Omit<Product, '_id'>
+export type ProductInput = Omit<Product, '_id' | 'createdAt'>
+
+export const CATEGORY_COLORS = ['slate', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'indigo', 'violet', 'pink'] as const
+export type CategoryColor = (typeof CATEGORY_COLORS)[number]
+
+export interface Category {
+  _id: string
+  name: string
+  color: CategoryColor
+  productCount: number
+}
+
+export interface CategoryInput {
+  name: string
+  color?: CategoryColor
+}
 
 export interface Client extends Party {
   _id: string

@@ -10,11 +10,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { useNextInvoiceNumber } from '@/hooks/useInvoices'
-import type { Client, Company, InvoiceInput, Product } from '@/types/models'
+import { useCategories } from '@/hooks/useProducts'
+import { CategoryDot } from '@/components/categories/CategoryBadge'
+import { UNCATEGORIZED_LABEL } from '@/utils/categories'
+import type { Category, Client, Company, InvoiceInput, Product } from '@/types/models'
 import { addDays, formatMoney, formatNumber } from '@/utils/format'
 import { newLine, type InvoiceFormValues, type Line } from './invoice-form-values'
 import { calculateLine, round2 } from '@/utils/invoice'
@@ -42,6 +45,21 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
   const nextNumber = useNextInvoiceNumber(company._id, year, !isEdit)
   const sequence = sequenceTouched ? values.sequence : String(nextNumber.data?.sequence ?? '')
   const productMap = useMemo(() => new Map(products.map((p) => [p._id, p])), [products])
+  const { data: categories = [] } = useCategories(company._id)
+  // Product picker grouped by category (categories in their order, uncategorised last).
+  const productGroups = useMemo(() => {
+    const groups = categories
+      .map((category): { key: string; category: Category | null; items: Product[] } => ({
+        key: category._id,
+        category,
+        items: products.filter((p) => p.category === category._id),
+      }))
+      .filter((g) => g.items.length > 0)
+    const known = new Set(categories.map((c) => c._id))
+    const rest = products.filter((p) => !p.category || !known.has(p.category))
+    if (rest.length) groups.push({ key: 'none', category: null, items: rest })
+    return groups
+  }, [categories, products])
 
   const patch = (next: Partial<InvoiceFormValues>) => setValues((prev) => ({ ...prev, ...next }))
   const patchLine = (key: string, next: Partial<Line>) =>
@@ -267,11 +285,25 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
                               <SelectValue placeholder={line.storedName ? `${line.storedName} (obrisan)` : 'Izaberite proizvod'} />
                             </SelectTrigger>
                             <SelectContent>
-                              {products.map((p) => (
-                                <SelectItem key={p._id} value={p._id}>
-                                  {p.name}
-                                </SelectItem>
-                              ))}
+                              {productGroups.length === 1 && productGroups[0]!.key === 'none'
+                                ? products.map((p) => (
+                                    <SelectItem key={p._id} value={p._id}>
+                                      {p.name}
+                                    </SelectItem>
+                                  ))
+                                : productGroups.map((group) => (
+                                    <SelectGroup key={group.key}>
+                                      <SelectLabel className="flex items-center gap-1.5">
+                                        <CategoryDot category={group.category} className="size-2" />
+                                        {group.category?.name ?? UNCATEGORIZED_LABEL}
+                                      </SelectLabel>
+                                      {group.items.map((p) => (
+                                        <SelectItem key={p._id} value={p._id}>
+                                          {p.name}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectGroup>
+                                  ))}
                             </SelectContent>
                           </Select>
                           {!product && line.storedName && (
