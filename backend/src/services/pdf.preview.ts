@@ -18,7 +18,8 @@ export const sampleInvoice = (company: CompanyDocument): PdfInvoice => {
   return {
     number: `${company.invoicePrefix}1/${year}`,
     issueDate: today,
-    serviceDate: today,
+    serviceDate: new Date(year, today.getMonth(), 1),
+    serviceDateTo: today,
     dueDate: new Date(today.getTime() + company.paymentTermDays * 24 * 60 * 60 * 1000),
     placeOfIssue: company.city || 'Beograd',
     currency: company.currency,

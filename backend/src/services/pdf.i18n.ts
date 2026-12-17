@@ -19,6 +19,7 @@ export interface PdfLabels {
   serviceDate: string;
   dueDate: string;
   placeOfIssue: string;
+  placeOfWork: string;
   currency: string;
   columns: {
     index: string;
@@ -62,6 +63,7 @@ export const PDF_LABELS: Record<InvoiceLanguage, PdfLabels> = {
     serviceDate: 'Datum prometa',
     dueDate: 'Rok plaćanja',
     placeOfIssue: 'Mjesto izdavanja',
+    placeOfWork: 'Mjesto rada',
     currency: 'Valuta',
     columns: {
       index: 'R.br.',
@@ -102,6 +104,7 @@ export const PDF_LABELS: Record<InvoiceLanguage, PdfLabels> = {
     serviceDate: 'Datum opravljene storitve',
     dueDate: 'Rok plačila',
     placeOfIssue: 'Kraj izdaje',
+    placeOfWork: 'Kraj opravljanja dela',
     currency: 'Valuta',
     columns: {
       index: 'Zap. št.',
@@ -142,6 +145,7 @@ export const PDF_LABELS: Record<InvoiceLanguage, PdfLabels> = {
     serviceDate: 'Leistungsdatum',
     dueDate: 'Fällig am',
     placeOfIssue: 'Ausstellungsort',
+    placeOfWork: 'Leistungsort',
     currency: 'Währung',
     columns: {
       index: 'Pos.',

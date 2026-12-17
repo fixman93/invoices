@@ -30,8 +30,11 @@ export interface InvoiceFormValues {
   clientId: string
   issueDate: string
   serviceDate: string
+  /** Empty = single service date. */
+  serviceDateTo: string
   dueDate: string
   placeOfIssue: string
+  placeOfWork: string
   notes: string
   issuedBy: string
   stampIds: string[]
@@ -53,8 +56,10 @@ export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormV
       clientId: invoice.client ?? '',
       issueDate: toDateInput(invoice.issueDate),
       serviceDate: toDateInput(invoice.serviceDate),
+      serviceDateTo: toDateInput(invoice.serviceDateTo ?? null),
       dueDate: toDateInput(invoice.dueDate),
       placeOfIssue: invoice.placeOfIssue,
+      placeOfWork: invoice.placeOfWork ?? '',
       notes: invoice.notes,
       issuedBy: invoice.issuedBy ?? '',
       stampIds: invoice.stampIds,
@@ -85,8 +90,10 @@ export const initialValues = (company: Company, invoice?: Invoice): InvoiceFormV
     clientId: '',
     issueDate: today,
     serviceDate: today,
+    serviceDateTo: '',
     dueDate: addDays(today, company.paymentTermDays),
     placeOfIssue: company.city,
+    placeOfWork: '',
     notes: company.invoiceNote,
     issuedBy: company.issuedBy ?? '',
     stampIds: company.stamps.map((stamp) => stamp._id),

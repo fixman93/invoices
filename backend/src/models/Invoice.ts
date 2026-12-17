@@ -43,10 +43,14 @@ const invoiceSchema = new Schema(
     sequence: { type: Number, default: null },
     status: { type: String, enum: INVOICE_STATUSES, default: 'unpaid' },
     issueDate: { type: Date, required: true },
-    /** Datum prometa */
+    /** Datum prometa (od). */
     serviceDate: { type: Date, default: null },
+    /** Datum prometa (do). null = single date, not a period. */
+    serviceDateTo: { type: Date, default: null },
     dueDate: { type: Date, default: null },
     placeOfIssue: { type: String, trim: true, default: '' },
+    /** Mjesto rada (where the work was done). */
+    placeOfWork: { type: String, trim: true, default: '' },
     currency: { type: String, enum: CURRENCIES, required: true },
     seller: { type: partySnapshotSchema, required: true },
     buyer: { type: partySnapshotSchema, required: true },

@@ -31,8 +31,10 @@ export const invoiceSchema = z.object({
   year: z.coerce.number().int('Godina mora biti cijeli broj').min(2000, 'Neispravna godina').max(2100, 'Neispravna godina').optional(),
   issueDate: dateInput,
   serviceDate: dateInput.nullable().optional().default(null),
+  serviceDateTo: dateInput.nullable().optional().default(null),
   dueDate: dateInput.nullable().optional(),
   placeOfIssue: z.string().trim().max(100).optional().default(''),
+  placeOfWork: z.string().trim().max(100).optional().default(''),
   notes: z.string().trim().max(2000).optional(),
   issuedBy: z.string().trim().max(100).optional(),
   status: z.enum(INVOICE_STATUSES).optional().default('unpaid'),
@@ -42,6 +44,9 @@ export const invoiceSchema = z.object({
 }).refine((invoice) => invoice.items.length + invoice.customItems.length > 0, {
   message: 'Faktura mora imati bar jednu stavku',
   path: ['items'],
+}).refine((invoice) => !invoice.serviceDateTo || (invoice.serviceDate !== null && invoice.serviceDateTo >= invoice.serviceDate), {
+  message: 'Datum prometa "do" ne može biti prije datuma "od"',
+  path: ['serviceDateTo'],
 });
 
 export const invoiceStatusSchema = z.object({

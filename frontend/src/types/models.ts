@@ -176,8 +176,11 @@ export interface Invoice {
   client: string | null
   issueDate: string
   serviceDate: string | null
+  /** End of the service period; null = single date. */
+  serviceDateTo: string | null
   dueDate: string | null
   placeOfIssue: string
+  placeOfWork: string
   currency: Currency
   seller: InvoiceParty
   buyer: InvoiceParty
@@ -221,8 +224,11 @@ export interface InvoiceInput {
   year?: number
   issueDate: string
   serviceDate: string | null
+  /** End of the service period; null = single date. */
+  serviceDateTo: string | null
   dueDate: string | null
   placeOfIssue: string
+  placeOfWork: string
   notes: string
   issuedBy: string
   stampIds: string[]

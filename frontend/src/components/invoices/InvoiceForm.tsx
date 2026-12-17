@@ -117,6 +117,10 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
       toast.error('PDV dodatne stavke mora biti između 0 i 100')
       return
     }
+    if (values.serviceDate && values.serviceDateTo && values.serviceDateTo < values.serviceDate) {
+      toast.error('Datum prometa "do" ne može biti prije datuma "od"')
+      return
+    }
     const sequenceNumber = Number(sequence)
     if (sequence !== '' && (!Number.isInteger(sequenceNumber) || sequenceNumber < 1)) {
       toast.error('Broj fakture mora biti cijeli broj veći od 0')
@@ -136,8 +140,10 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
       clientId: values.clientId,
       issueDate: values.issueDate,
       serviceDate: values.serviceDate || null,
+      serviceDateTo: (values.serviceDate && values.serviceDateTo) || null,
       dueDate: values.dueDate || null,
       placeOfIssue: values.placeOfIssue,
+      placeOfWork: values.placeOfWork,
       notes: values.notes,
       issuedBy: values.issuedBy,
       stampIds: values.stampIds,
@@ -249,8 +255,18 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
               }}
             />
           </FormField>
-          <FormField id="invoice-serviceDate" label="Datum prometa">
+          <FormField id="invoice-serviceDate" label="Datum prometa od">
             <Input id="invoice-serviceDate" type="date" value={values.serviceDate} onChange={(e) => patch({ serviceDate: e.target.value })} />
+          </FormField>
+          <FormField id="invoice-serviceDateTo" label="Datum prometa do">
+            <Input
+              id="invoice-serviceDateTo"
+              type="date"
+              min={values.serviceDate || undefined}
+              disabled={!values.serviceDate}
+              value={values.serviceDateTo}
+              onChange={(e) => patch({ serviceDateTo: e.target.value })}
+            />
           </FormField>
           <FormField id="invoice-dueDate" label="Rok plaćanja">
             <Input
@@ -265,6 +281,9 @@ export const InvoiceForm = ({ company, products, clients, initial, isEdit, isSub
           </FormField>
           <FormField id="invoice-place" label="Mjesto izdavanja">
             <Input id="invoice-place" maxLength={100} value={values.placeOfIssue} onChange={(e) => patch({ placeOfIssue: e.target.value })} />
+          </FormField>
+          <FormField id="invoice-placeOfWork" label="Mjesto rada">
+            <Input id="invoice-placeOfWork" maxLength={100} value={values.placeOfWork} onChange={(e) => patch({ placeOfWork: e.target.value })} />
           </FormField>
         </CardContent>
       </Card>

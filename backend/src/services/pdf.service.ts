@@ -65,8 +65,11 @@ export interface PdfInvoice {
   number: string;
   issueDate: Date;
   serviceDate?: Date | null;
+  /** End of the service period; null/missing = single date. */
+  serviceDateTo?: Date | null;
   dueDate?: Date | null;
   placeOfIssue?: string | null;
+  placeOfWork?: string | null;
   currency: string;
   seller: PdfParty;
   buyer: PdfParty;
@@ -248,11 +251,19 @@ export const renderInvoicePdf = (
     }
   };
 
+  const serviceFrom = invoice.serviceDate ?? invoice.issueDate;
+  const serviceTo = invoice.serviceDateTo;
+  const serviceDate =
+    serviceTo && formatDate(serviceTo, language) !== formatDate(serviceFrom, language)
+      ? `${formatDate(serviceFrom, language)} – ${formatDate(serviceTo, language)}`
+      : formatDate(serviceFrom, language);
+
   const details: [string, string][] = [
     [t.issueDate, formatDate(invoice.issueDate, language)],
-    [t.serviceDate, formatDate(invoice.serviceDate ?? invoice.issueDate, language)],
+    [t.serviceDate, serviceDate],
     [t.dueDate, formatDate(invoice.dueDate, language)],
     [t.placeOfIssue, invoice.placeOfIssue || '—'],
+    ...(invoice.placeOfWork ? [[t.placeOfWork, invoice.placeOfWork] as [string, string]] : []),
     [t.currency, currency],
   ];
 
@@ -274,7 +285,10 @@ export const renderInvoicePdf = (
     doc.font('Regular').fontSize(7.5);
     // Some translations wrap to two lines, so size the row to the tallest label.
     const labelHeight = Math.max(...details.map(([label]) => doc.heightOfString(label, { width: textWidth })));
-    const height = labelHeight + 26;
+    // A service period ("01.12. – 31.12.") or a long place may wrap too.
+    doc.font('Bold').fontSize(9);
+    const valueHeight = Math.max(...details.map(([, value]) => doc.heightOfString(value, { width: textWidth })));
+    const height = labelHeight + valueHeight + 15;
     panelBackground(x, top, width, height);
     details.forEach(([label, value], i) => {
       const cx = x + i * cellWidth + 8;
@@ -289,8 +303,11 @@ export const renderInvoicePdf = (
     const pad = background && style.details !== 'lines' ? 10 : 0;
     const labelWidth = (width - pad * 2) * 0.55;
     const valueWidth = width - pad * 2 - labelWidth;
-    doc.font('Regular').fontSize(8);
-    const rowHeights = details.map(([label]) => Math.max(doc.heightOfString(label, { width: labelWidth - 4 }), 10) + 6);
+    const rowHeights = details.map(([label, value]) => {
+      const labelHeight = doc.font('Regular').fontSize(8).heightOfString(label, { width: labelWidth - 4 });
+      const valueHeight = doc.font('Bold').fontSize(9).heightOfString(value, { width: valueWidth });
+      return Math.max(labelHeight, valueHeight, 10) + 6;
+    });
     const height = rowHeights.reduce((a, b) => a + b, 0) + 12;
     if (background) panelBackground(x, top, width, height);
     let y = top + 8;
